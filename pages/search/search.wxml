@@ -4,6 +4,7 @@
 
   <!-- 搜索框：进入页面自动聚焦 -->
   <view class="search-bar">
+    <view class="search-back-btn" bindtap="goBack">‹</view>
     <text class="search-ico">🔍</text>
     <input
       class="search-input"

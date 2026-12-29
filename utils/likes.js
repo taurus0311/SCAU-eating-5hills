@@ -1,7 +1,8 @@
 /**
- * 点赞/点踩（每日一票制，匿名设备 ID）—— 微信云开发版。
+ * 点赞/点踩（每日一票制）—— 微信云开发版。
  *
  * 后端：云函数 cloudfunctions/likes（不需要 request 合法域名，真机直接可用）。
+ * 投票者身份由云函数读取微信 OPENID，客户端不再上报可伪造的 voter。
  *
  * 每日一票制：每人每目标每天可点一次，跨天自动重置（按设备本地日期）。
  *
@@ -9,16 +10,18 @@
  *  - 汇总数据（全部店铺+菜品的赞踩计数）本地缓存 24 小时，且跨天强制刷新，每天每台设备只拉 1 次
  *  - 投票本地即时生效（变色 +1），进待上报队列
  *  - 队列 30 秒去抖一次性批量上报，同一目标当天反复点只报最终状态
- *  - 上报失败保留队列，下次触发时重试
+ *  - 上报失败保留队列（写入本地存储），下次触发时重试
  */
 const config = require('../config');
 
 const SUMMARY_KEY = 'hc_likes_summary';   // { fetchedAt, day, data: { 's:87': {up,down}, ... } }
 const MY_VOTES_KEY = 'hc_my_votes';       // { day: '2026-12-09', votes: { 'd:833': 1 | -1 } }
+const PENDING_KEY = 'hc_likes_pending';   // { target: value }
 const VOTER_KEY = 'hc_voter_id';
 const SUMMARY_TTL = 24 * 60 * 60 * 1000;
 const FLUSH_DELAY = 30 * 1000;
 const MAX_PENDING = 200;
+const MAX_BATCH = 50;                     // 与云函数 MAX_ITEMS 对齐
 
 /** 本地日期 YYYY-MM-DD（跨天即重置投票资格） */
 function today() {
@@ -30,10 +33,11 @@ function today() {
 let _cloudInited = false;
 let _myVotes = null;      // 内存缓存（当天）
 let _myVotesDay = '';     // _myVotes 对应的日期
-let _summary = null;      // 内存缓存 { fetchedAt, day, data }
+let _summary = null;      // 内存缓存 { fetchedAt, day, data }，data 为服务端原始计数
 let _pending = null;      // 待上报 map target -> value
 let _flushTimer = null;
 let _fetching = null;     // 进行中的 summary 拉取 Promise
+let _flushing = null;     // 进行中的上报 Promise
 
 /* ---------- 云调用 ---------- */
 
@@ -83,11 +87,26 @@ function saveMyVotes() {
   try { wx.setStorageSync(MY_VOTES_KEY, { day: today(), votes: _myVotes || {} }); } catch (e) { /* ignore */ }
 }
 
+function pendingMap() {
+  if (_pending) return _pending;
+  const stored = wx.getStorageSync(PENDING_KEY);
+  _pending = stored && typeof stored === 'object' ? stored : {};
+  return _pending;
+}
+
+function savePending() {
+  try { wx.setStorageSync(PENDING_KEY, _pending || {}); } catch (e) { /* ignore */ }
+}
+
 /* ---------- 汇总（每日一次） ---------- */
 
 function cachedSummary() {
   if (_summary) return _summary;
   _summary = wx.getStorageSync(SUMMARY_KEY) || null;
+  if (_summary && _summary.data && !_summary.included) {
+    // 旧缓存没有 included 标记：未上报的票继续合并，其余本机票视为已计入服务端计数
+    _summary.included = includedAfterFetch();
+  }
   return _summary;
 }
 
@@ -96,70 +115,113 @@ function isFresh(s) {
   return !!(s && s.data && s.day === today() && Date.now() - s.fetchedAt < SUMMARY_TTL);
 }
 
-function mergeMine(data) {
-  const mine = myVotes();
+function cloneCounts(data) {
   const out = {};
-  Object.keys(data).forEach((k) => { out[k] = { up: data[k].up || 0, down: data[k].down || 0 }; });
-  Object.keys(mine).forEach((k) => {
-    const v = mine[k];
-    if (!out[k]) out[k] = { up: 0, down: 0 };
-    if (v === 1) out[k].up += 1;
-    if (v === -1) out[k].down += 1;
+  Object.keys(data || {}).forEach((k) => {
+    out[k] = { up: data[k].up || 0, down: data[k].down || 0 };
   });
   return out;
 }
 
+function applyDelta(data, target, from, to) {
+  if (!data[target]) data[target] = { up: 0, down: 0 };
+  if (from === 1) data[target].up = Math.max(0, data[target].up - 1);
+  if (from === -1) data[target].down = Math.max(0, data[target].down - 1);
+  if (to === 1) data[target].up += 1;
+  if (to === -1) data[target].down += 1;
+}
+
 /**
- * 获取汇总。24 小时内直接用缓存；过期则拉取并与本地已投状态合并。
- * 返回 Promise<{ up, down, my }>（my: 0/1/-1）。
+ * 展示用计数 = 服务端缓存 + 尚未体现在该缓存中的本机票。
+ * 已上报成功的票记在 summary.included 里，避免首页/排行榜把本机票加两次。
  */
-function get(target) {
-  const mine = myVotes()[target] || 0;
+function displayData() {
   const cached = cachedSummary();
-  const fresh = isFresh(cached);
-  if (fresh || _fetching) {
-    const data = _fetching ? (cached ? cached.data : {}) : cached.data;
-    const agg = (data && data[target]) || { up: 0, down: 0 };
-    return Promise.resolve({ up: agg.up, down: agg.down, my: mine });
-  }
-  _fetching = requestSummary().then((data) => {
-    _summary = { fetchedAt: Date.now(), day: today(), data };
-    try { wx.setStorageSync(SUMMARY_KEY, _summary); } catch (e) { /* ignore */ }
-    const agg = data[target] || { up: 0, down: 0 };
-    return { up: agg.up, down: agg.down, my: myVotes()[target] || 0 };
-  }).catch(() => {
-    _fetching = null;
-    const agg = (cached && cached.data && cached.data[target]) || { up: 0, down: 0 };
-    return { up: agg.up, down: agg.down, my: mine };
+  const data = cloneCounts(cached && cached.data);
+  const included = (cached && cached.included) || {};
+  const mine = myVotes();
+  const pending = pendingMap();
+  const keys = {};
+  Object.keys(mine).forEach((k) => { keys[k] = true; });
+  Object.keys(included).forEach((k) => { keys[k] = true; });
+  Object.keys(pending).forEach((k) => { keys[k] = true; });
+  Object.keys(keys).forEach((k) => {
+    const want = pending[k] !== undefined ? pending[k] : (mine[k] || 0);
+    const have = included[k] || 0;
+    if (want !== have) applyDelta(data, k, have, want);
   });
-  return _fetching;
+  return data;
+}
+
+function pickTarget(data, target) {
+  const agg = (data && data[target]) || { up: 0, down: 0 };
+  return { up: agg.up || 0, down: agg.down || 0, my: myVotes()[target] || 0 };
+}
+
+function persistSummary(summary) {
+  _summary = summary;
+  try { wx.setStorageSync(SUMMARY_KEY, summary); } catch (e) { /* ignore */ }
 }
 
 function requestSummary() {
   return callCloud({ action: 'summary' }).then((r) => r.summary || {});
 }
 
+function includedAfterFetch() {
+  const mine = myVotes();
+  const pending = pendingMap();
+  const included = {};
+  Object.keys(mine).forEach((k) => {
+    if (pending[k] === undefined) included[k] = mine[k];
+  });
+  return included;
+}
+
+function fetchSummary() {
+  if (_fetching) return _fetching;
+  _fetching = Promise.resolve()
+    .then(() => flush())
+    .then(() => requestSummary())
+    .then((server) => {
+      persistSummary({
+        fetchedAt: Date.now(),
+        day: today(),
+        data: cloneCounts(server),
+        included: includedAfterFetch()
+      });
+      return displayData();
+    })
+    .catch(() => displayData())
+    .then((data) => {
+      _fetching = null;
+      return data;
+    }, (err) => {
+      _fetching = null;
+      throw err;
+    });
+  return _fetching;
+}
+
+/**
+ * 获取汇总。24 小时内直接用缓存；过期则拉取。
+ * 返回 Promise<{ up, down, my }>（my: 0/1/-1）。
+ */
+function get(target) {
+  const cached = cachedSummary();
+  if (isFresh(cached) && !_fetching) {
+    return Promise.resolve(pickTarget(displayData(), target));
+  }
+  return fetchSummary().then((data) => pickTarget(data, target));
+}
+
 /**
  * 全量汇总（首页卡片/排行榜用）：返回 { 's:87': {up,down}, ... }。
- * 与 get() 共用 24h 缓存和进行中的请求，已合并本机自己的票。
+ * 与 get() 共用 24h 缓存和进行中的请求。
  */
 function all() {
   const cached = cachedSummary();
-  const fresh = isFresh(cached);
-  if (fresh) return Promise.resolve(mergeMine(cached.data));
-  if (_fetching) return _fetching.then(() => {
-    const s = cachedSummary();
-    return s ? mergeMine(s.data) : {};
-  });
-  _fetching = requestSummary().then((data) => {
-    _summary = { fetchedAt: Date.now(), day: today(), data };
-    try { wx.setStorageSync(SUMMARY_KEY, _summary); } catch (e) { /* ignore */ }
-    return mergeMine(data);
-  }).catch(() => {
-    _fetching = null;
-    return cached ? mergeMine(cached.data) : {};
-  });
-  return _fetching;
+  if (isFresh(cached) && !_fetching) return Promise.resolve(displayData());
+  return fetchSummary();
 }
 
 /* ---------- 投票（本地即时 + 批量上报） ---------- */
@@ -170,57 +232,90 @@ function all() {
  */
 function vote(target, value) {
   const votes = myVotes();
-  const old = votes[target] || 0;
-  const summary = cachedSummary();
-  const agg = summary && summary.data && summary.data[target]
-    ? { up: summary.data[target].up || 0, down: summary.data[target].down || 0 }
-    : { up: 0, down: 0 };
-  /* 本地聚合里先去掉自己旧状态的那票，再按新状态加回（已合并进缓存的情况） */
-  const hadUp = isFresh(summary);
-  if (hadUp) {
-    if (old === 1) agg.up = Math.max(0, agg.up - 1);
-    if (old === -1) agg.down = Math.max(0, agg.down - 1);
-  }
-  if (value === 1) agg.up += 1;
-  if (value === -1) agg.down += 1;
-
   if (value === 0) delete votes[target]; else votes[target] = value;
   saveMyVotes();
-  if (hadUp && summary) {
-    summary.data[target] = agg;
-    try { wx.setStorageSync(SUMMARY_KEY, summary); } catch (e) { /* ignore */ }
-  }
 
-  /* 入队（最终状态覆盖旧状态），安排上报 */
-  if (!_pending) _pending = {};
-  _pending[target] = value;
-  if (_pending && Object.keys(_pending).length > MAX_PENDING) {
+  const pending = pendingMap();
+  pending[target] = value;
+  savePending();
+
+  if (Object.keys(pending).length > MAX_PENDING) {
     flush();
   } else {
     if (_flushTimer) clearTimeout(_flushTimer);
     _flushTimer = setTimeout(flush, FLUSH_DELAY);
   }
-  return { up: agg.up, down: agg.down, my: value };
+  return pickTarget(displayData(), target);
+}
+
+function takeBatch() {
+  const pending = pendingMap();
+  const keys = Object.keys(pending);
+  if (!keys.length) return null;
+  const batch = {};
+  keys.slice(0, MAX_BATCH).forEach((k) => { batch[k] = pending[k]; });
+  keys.slice(0, MAX_BATCH).forEach((k) => { delete pending[k]; });
+  savePending();
+  return batch;
+}
+
+function restoreBatch(batch) {
+  const pending = pendingMap();
+  Object.keys(batch).forEach((k) => {
+    if (pending[k] === undefined) pending[k] = batch[k];
+  });
+  savePending();
+}
+
+function markIncluded(batch) {
+  const cached = cachedSummary();
+  if (!cached || !cached.data) return;
+  const included = Object.assign({}, cached.included || {});
+  const data = cloneCounts(cached.data);
+  Object.keys(batch).forEach((k) => {
+    const from = included[k] || 0;
+    const to = batch[k] || 0;
+    if (from !== to) applyDelta(data, k, from, to);
+    if (to === 0) delete included[k];
+    else included[k] = to;
+  });
+  persistSummary({
+    fetchedAt: cached.fetchedAt,
+    day: cached.day,
+    data,
+    included
+  });
 }
 
 function flush() {
   if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null; }
-  if (!_pending || !Object.keys(_pending).length) return;
-  const payload = Object.keys(_pending).map((target) => ({ target, value: _pending[target] }));
-  const batch = _pending;
-  _pending = null;
-  callCloud({ action: 'vote', voter: voterId(), votes: payload }).catch(() => {
-    retryLater(batch);
+  if (_flushing) return _flushing;
+  const batch = takeBatch();
+  if (!batch) return Promise.resolve();
+  const payload = Object.keys(batch).map((target) => ({ target, value: batch[target] }));
+  _flushing = callCloud({ action: 'vote', votes: payload }).then(() => {
+    markIncluded(batch);
+    _flushing = null;
+    if (Object.keys(pendingMap()).length) return flush();
+  }).catch(() => {
+    restoreBatch(batch);
+    _flushing = null;
   });
-}
-
-function retryLater(batch) {
-  /* 失败回滚进队列，下次 vote 或 flushNow 重试 */
-  if (!_pending) _pending = {};
-  Object.keys(batch).forEach((k) => { _pending[k] = batch[k]; });
+  return _flushing;
 }
 
 /** 退出页面等场景立即上报 */
-function flushNow() { flush(); }
+function flushNow() { return flush(); }
 
-module.exports = { get, all, vote, flushNow, voterId };
+function resetForTest() {
+  _cloudInited = false;
+  _myVotes = null;
+  _myVotesDay = '';
+  _summary = null;
+  _pending = null;
+  _fetching = null;
+  _flushing = null;
+  if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null; }
+}
+
+module.exports = { get, all, vote, flushNow, voterId, resetForTest, MAX_BATCH };

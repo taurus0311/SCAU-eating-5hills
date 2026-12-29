@@ -1,5 +1,4 @@
 const store = require('../../utils/store');
-const sync = require('../../utils/sync');
 const imagesUtil = require('../../utils/images');
 const shopImage = require('../../utils/shop-image');
 
@@ -12,13 +11,15 @@ Page({
 
   onLoad(query) {
     const hallId = Number(query.hallId) || 1;
-    const hallName = decodeURIComponent(query.name || '店铺');
+    let hallName = query.name || '食堂';
+    try { hallName = decodeURIComponent(hallName); } catch (e) { /* 非法百分号序列时沿用原字符串 */ }
     this.setData({ hallId, hallName });
     wx.setNavigationBarTitle({ title: hallName });
   },
 
   onShow() {
     this.refresh();
+    this.unsubscribe();
     this._unsub = getApp().subscribe(() => this.refresh());
   },
 

@@ -35,12 +35,82 @@ function hallClosedFloors(name) {
   return Array.isArray(f) ? f.slice() : [];
 }
 
-/** 给没有 floors 字段的旧食堂数据补上楼层配置。 */
+/** 给没有 floors 字段的旧食堂数据补上楼层配置。返回是否改过数据。 */
 function ensureFloors(d) {
-  d.halls.forEach((h) => {
-    if (!Array.isArray(h.floors)) h.floors = hallFloors(h.name);
-    if (!Array.isArray(h.closedFloors)) h.closedFloors = hallClosedFloors(h.name);
+  let changed = false;
+  (d.halls || []).forEach((h) => {
+    if (!Array.isArray(h.floors)) {
+      h.floors = hallFloors(h.name);
+      changed = true;
+    }
+    if (!Array.isArray(h.closedFloors)) {
+      h.closedFloors = hallClosedFloors(h.name);
+      changed = true;
+    }
   });
+  return changed;
+}
+
+function sortSizes(sizes) {
+  if (!Array.isArray(sizes) || !sizes.length) return null;
+  return sizes.slice().sort((a, b) => (a.price || 0) - (b.price || 0));
+}
+
+function seedIdSet(list) {
+  const ids = {};
+  (list || []).forEach((x) => { ids[x.id] = true; });
+  return ids;
+}
+
+function cloneToppings(toppings) {
+  return Array.isArray(toppings) ? toppings : null;
+}
+
+function toppingSum(shop, note) {
+  const noteStr = note || '';
+  return shop && Array.isArray(shop.toppings)
+    ? shop.toppings.reduce((s, t) => s + (noteStr.indexOf('加' + t.name) >= 0 ? (t.price || 0) : 0), 0)
+    : 0;
+}
+
+function linePrice(dish, shop, sizeName, note) {
+  const size = sizeName || '';
+  const sizeObj = dish && Array.isArray(dish.sizes) ? dish.sizes.find((s) => s.name === size) : null;
+  const basePrice = sizeObj ? sizeObj.price : (dish ? dish.price : 0);
+  return (basePrice || 0) + toppingSum(shop, note);
+}
+
+/** 把清单行的菜名、店名、价格同步到当前菜单。规格失效时回退到菜品基础价。 */
+function refreshCartSnapshots(d) {
+  const dishById = {};
+  (d.dishes || []).forEach((x) => { dishById[x.id] = x; });
+  const shopById = {};
+  (d.shops || []).forEach((s) => { shopById[s.id] = s; });
+  let changed = false;
+  d.cart = (d.cart || []).filter((l) => dishById[l.dishId]).map((l) => {
+    const dish = dishById[l.dishId];
+    const shop = shopById[dish.shopId];
+    let size = l.size || '';
+    if (size && !(Array.isArray(dish.sizes) && dish.sizes.some((s) => s.name === size))) size = '';
+    const next = {
+      dishId: l.dishId,
+      shopId: dish.shopId,
+      shopName: shop ? shop.name : (l.shopName || ''),
+      dishName: dish.name,
+      price: linePrice(dish, shop, size, l.note),
+      quantity: l.quantity,
+      note: l.note || '',
+      size
+    };
+    if (l.done) next.done = true;
+    if (l.eatLogId) next.eatLogId = l.eatLogId;
+    if (next.shopName !== l.shopName || next.dishName !== l.dishName || next.price !== l.price ||
+        next.shopId !== l.shopId || (next.size || '') !== (l.size || '')) {
+      changed = true;
+    }
+    return next;
+  });
+  return changed;
 }
 
 function seedHasMenu() {
@@ -48,11 +118,19 @@ function seedHasMenu() {
     (Array.isArray(seed.dishes) && seed.dishes.length);
 }
 
-/** 把数据包内容套用到一份数据上：菜单以数据包为准，想吃清单保留仍存在的菜品。 */
+/**
+ * 把数据包内容套用到一份数据上：菜单以数据包为准，想吃清单保留仍存在的菜品。
+ * 本机新增的店铺/菜品（custom，或旧数据里 id 不在新数据包中的项）会合并回去。
+ */
 function applySeedData(d) {
   const halls = (Array.isArray(seed.halls) && seed.halls.length) ? seed.halls : DEFAULT_HALLS;
   const shops = Array.isArray(seed.shops) ? seed.shops : [];
   const dishes = Array.isArray(seed.dishes) ? seed.dishes : [];
+  const prevShops = Array.isArray(d.shops) ? d.shops : [];
+  const prevDishes = Array.isArray(d.dishes) ? d.dishes : [];
+  const seedShopIds = seedIdSet(shops);
+  const seedDishIds = seedIdSet(dishes);
+
   d.halls = halls.map((h, i) => ({
     id: h.id, name: h.name, sort: typeof h.sort === 'number' ? h.sort : i,
     floors: Array.isArray(h.floors) ? h.floors : hallFloors(h.name),
@@ -62,20 +140,56 @@ function applySeedData(d) {
     id: s.id, hallId: s.hallId, name: s.name,
     description: s.description || '', imageId: s.imageId || null,
     notice: s.notice || '',
-    toppings: Array.isArray(s.toppings) ? s.toppings : null,
+    toppings: cloneToppings(s.toppings),
     floor: typeof s.floor === 'number' && s.floor > 0 ? s.floor : 1
   }));
   d.dishes = dishes.map((x) => ({
     id: x.id, shopId: x.shopId, name: x.name,
     category: x.category || '推荐', description: x.description || '',
     price: x.price,
-    sizes: Array.isArray(x.sizes) ? x.sizes : null,
+    sizes: sortSizes(x.sizes),
     imageId: x.imageId || null
   }));
+
+  const shopById = {};
+  d.shops.forEach((s) => { shopById[s.id] = s; });
+  prevShops.forEach((s) => {
+    if (!s || shopById[s.id]) return;
+    if (!(s.custom || !seedShopIds[s.id])) return;
+    const kept = {
+      id: s.id, hallId: s.hallId, name: s.name,
+      description: s.description || '', imageId: s.imageId || null,
+      notice: s.notice || '',
+      toppings: cloneToppings(s.toppings),
+      floor: typeof s.floor === 'number' && s.floor > 0 ? s.floor : 1,
+      custom: true
+    };
+    d.shops.push(kept);
+    shopById[kept.id] = kept;
+  });
+
+  const dishById = {};
+  d.dishes.forEach((x) => { dishById[x.id] = x; });
+  prevDishes.forEach((x) => {
+    if (!x || dishById[x.id]) return;
+    if (!(x.custom || !seedDishIds[x.id])) return;
+    if (!shopById[x.shopId]) return;
+    const kept = {
+      id: x.id, shopId: x.shopId, name: x.name,
+      category: x.category || '推荐', description: x.description || '',
+      price: x.price,
+      sizes: sortSizes(x.sizes),
+      imageId: x.imageId || null,
+      custom: true
+    };
+    d.dishes.push(kept);
+    dishById[kept.id] = kept;
+  });
+
   d.seedVersion = seed.version;
-  const alive = {};
-  d.dishes.forEach((x) => { alive[x.id] = true; });
-  d.cart = (d.cart || []).filter((l) => alive[l.dishId]);
+  if (!Array.isArray(d.cart)) d.cart = [];
+  if (!Array.isArray(d.orders)) d.orders = [];
+  refreshCartSnapshots(d);
   return d;
 }
 
@@ -105,23 +219,53 @@ function init() {
   }
 }
 
+function normalizeLoaded(d) {
+  let changed = false;
+  if (!Array.isArray(d.shops) || !Array.isArray(d.dishes)) {
+    applySeedData(d);
+    changed = true;
+  }
+  if (!Array.isArray(d.cart)) {
+    d.cart = [];
+    changed = true;
+  }
+  if (!Array.isArray(d.orders)) {
+    d.orders = [];
+    changed = true;
+  }
+  return changed;
+}
+
 function load() {
+  if (cache) return cache;
   let d = wx.getStorageSync(DATA_KEY);
+  let dirty = false;
   if (!d || !Array.isArray(d.halls) || !d.halls.length) {
     d = freshData();
-  } else if (d.seedVersion !== seed.version && seedHasMenu()) {
-    // 数据包版本升级：菜单整体替换为最新数据包，用户的想吃清单保留
-    applySeedData(d);
+    dirty = true;
+  } else {
+    if (d.seedVersion !== seed.version && seedHasMenu()) {
+      // 数据包版本升级：菜单换成最新数据包，同时保留本机新增店铺/菜品和仍有效的想吃清单
+      applySeedData(d);
+      dirty = true;
+    }
+    if (normalizeLoaded(d)) dirty = true;
   }
-  ensureFloors(d);
-  save(d);
-  cache = d;
+  if (ensureFloors(d)) dirty = true;
+  if (dirty) save(d);
+  else cache = d;
   return d;
 }
 
 function save(d) {
   cache = d;
-  wx.setStorageSync(DATA_KEY, d);
+  try {
+    wx.setStorageSync(DATA_KEY, d);
+  } catch (e) { /* 存储失败时仍保留内存数据，避免页面直接崩溃 */ }
+}
+
+function resetCache() {
+  cache = null;
 }
 
 function nextId(list) {
@@ -172,7 +316,9 @@ function addShop(hallId, name, description, floor) {
   const id = nextId(d.shops);
   d.shops.push({
     id, hallId, name, description: description || '', imageId: null,
-    floor: typeof floor === 'number' && floor > 0 ? floor : 1
+    notice: '', toppings: null,
+    floor: typeof floor === 'number' && floor > 0 ? floor : 1,
+    custom: true
   });
   save(d);
   return id;
@@ -191,7 +337,8 @@ function addDish(shopId, name, category, description, priceCents) {
   const id = nextId(d.dishes);
   d.dishes.push({
     id, shopId, name, category: category || '推荐',
-    description: description || '', price: priceCents, imageId: null
+    description: description || '', price: priceCents, imageId: null,
+    custom: true
   });
   save(d);
   return id;
@@ -214,14 +361,8 @@ function changeCartQuantity(dishId, note, delta, sizeName) {
   const dish = d.dishes.find((x) => x.id === dishId);
   const prev = idx >= 0 ? d.cart[idx] : null;
   const shop = dish ? d.shops.find((s) => s.id === dish.shopId) : null;
-  const sizeObj = dish && Array.isArray(dish.sizes) ? dish.sizes.find((s) => s.name === size) : null;
-  const basePrice = sizeObj ? sizeObj.price : (dish ? dish.price : (prev ? prev.price : 0));
   /* 小料（奶茶式加料）：note 里「加XX」按店铺 toppings 定价累加 */
-  const noteStr = note || '';
-  const toppingSum = shop && Array.isArray(shop.toppings)
-    ? shop.toppings.reduce((s, t) => s + (noteStr.indexOf('加' + t.name) >= 0 ? (t.price || 0) : 0), 0)
-    : 0;
-  const price = basePrice + toppingSum;
+  const price = dish ? linePrice(dish, shop, size, note) : (prev ? prev.price : 0);
   const line = {
     dishId,
     shopId: dish ? dish.shopId : (prev ? prev.shopId : 0),
@@ -234,6 +375,7 @@ function changeCartQuantity(dishId, note, delta, sizeName) {
   };
   // 更新已有行时保留「已吃」勾选状态，避免重新勾选造成统计重复
   if (prev && prev.done) line.done = true;
+  if (prev && prev.eatLogId) line.eatLogId = prev.eatLogId;
   d.cart[idx >= 0 ? idx : d.cart.length] = line;
   if (prev && prev.done) {
     // 已勾选状态下数量变化：同步更新对应那条未评分记录的金额
@@ -264,17 +406,28 @@ function toggleCartDone(dishId, note, sizeName) {
   if (line) {
     line.done = !line.done;
     if (line.done) {
-      addEatLog(line);
+      line.eatLogId = addEatLog(line);
     } else {
-      // 取消打勾：删回对应最近一条还没评分的记录
+      // 取消打勾：按清单行记下的记录 id 精确删除；旧数据没有 id 时回退到同菜匹配
       const logs = loadEatLogs();
-      for (let i = logs.length - 1; i >= 0; i--) {
-        const x = logs[i];
-        if (x.dishId === dishId && (x.note || '') === (note || '') && (x.size || '') === size && !x.rating) {
+      let removed = false;
+      if (line.eatLogId) {
+        const i = logs.findIndex((x) => x.id === line.eatLogId);
+        if (i >= 0) {
           logs.splice(i, 1);
-          break;
+          removed = true;
         }
       }
+      if (!removed) {
+        for (let i = logs.length - 1; i >= 0; i--) {
+          const x = logs[i];
+          if (x.dishId === dishId && (x.note || '') === (note || '') && (x.size || '') === size) {
+            logs.splice(i, 1);
+            break;
+          }
+        }
+      }
+      delete line.eatLogId;
       wx.setStorageSync(EATLOG_KEY, logs);
     }
     save(d);
@@ -295,8 +448,9 @@ function addEatLog(line) {
   const now = new Date();
   const pad = (n) => (n < 10 ? '0' + n : '' + n);
   const logs = loadEatLogs();
+  const id = Date.now() * 1000 + (logs.length % 1000);
   logs.push({
-    id: Date.now() * 1000 + (logs.length % 1000),
+    id,
     date: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()),
     ts: Date.now(),
     dishId: line.dishId,
@@ -309,6 +463,7 @@ function addEatLog(line) {
     rating: 0
   });
   wx.setStorageSync(EATLOG_KEY, logs);
+  return id;
 }
 
 function rateEatLog(id, rating) {
@@ -406,6 +561,7 @@ function exportSeed() {
     shops: d.shops.map((s) => ({
       id: s.id, hallId: s.hallId, name: s.name,
       description: s.description || '', imageId: null,
+      notice: s.notice || '',
       toppings: Array.isArray(s.toppings) ? s.toppings : null,
       floor: typeof s.floor === 'number' && s.floor > 0 ? s.floor : 1
     })),
@@ -426,19 +582,31 @@ function exportCloudSnapshot() {
   const d = load();
   return {
     schemaVersion: 1,
-    halls: d.halls.map((h) => ({ id: h.id, name: h.name, sort: typeof h.sort === 'number' ? h.sort : 0 })),
+    seedVersion: d.seedVersion || seed.version,
+    halls: d.halls.map((h) => ({
+      id: h.id, name: h.name, sort: typeof h.sort === 'number' ? h.sort : 0,
+      floors: Array.isArray(h.floors) ? h.floors : hallFloors(h.name),
+      closedFloors: Array.isArray(h.closedFloors) ? h.closedFloors : hallClosedFloors(h.name)
+    })),
     shops: d.shops.map((s) => ({
       id: s.id, hallId: s.hallId, name: s.name,
-      description: s.description || '', imageId: s.imageId || null
+      description: s.description || '', imageId: s.imageId || null,
+      notice: s.notice || '',
+      toppings: Array.isArray(s.toppings) ? s.toppings : null,
+      floor: typeof s.floor === 'number' && s.floor > 0 ? s.floor : 1,
+      custom: !!s.custom
     })),
     dishes: d.dishes.map((x) => ({
       id: x.id, shopId: x.shopId, name: x.name,
       category: x.category || '推荐', description: x.description || '',
-      price: x.price, imageId: x.imageId || null
+      price: x.price, imageId: x.imageId || null,
+      sizes: Array.isArray(x.sizes) ? x.sizes : null,
+      custom: !!x.custom
     })),
     cart: d.cart.map((l) => ({
       dishId: l.dishId, shopId: l.shopId, shopName: l.shopName,
-      dishName: l.dishName, price: l.price, quantity: l.quantity, note: l.note || ''
+      dishName: l.dishName, price: l.price, quantity: l.quantity, note: l.note || '',
+      size: l.size || '', done: !!l.done, eatLogId: l.eatLogId || null
     })),
     orders: d.orders.map((o) => ({
       id: o.id, createdAt: o.createdAt, total: o.total, count: o.count,
@@ -453,22 +621,32 @@ function exportCloudSnapshot() {
 function replaceCloudSnapshot(payload) {
   if (!payload || payload.schemaVersion !== 1) throw new Error('云端数据版本不兼容');
   const arr = (v) => (Array.isArray(v) ? v : []);
-  save({
+  const next = {
+    seedVersion: payload.seedVersion || seed.version,
     halls: arr(payload.halls).map((h, i) => ({
-      id: h.id, name: h.name, sort: typeof h.sort === 'number' ? h.sort : i
+      id: h.id, name: h.name, sort: typeof h.sort === 'number' ? h.sort : i,
+      floors: Array.isArray(h.floors) ? h.floors : hallFloors(h.name),
+      closedFloors: Array.isArray(h.closedFloors) ? h.closedFloors : hallClosedFloors(h.name)
     })),
     shops: arr(payload.shops).map((s) => ({
       id: s.id, hallId: s.hallId, name: s.name,
-      description: s.description || '', imageId: s.imageId || null
+      description: s.description || '', imageId: s.imageId || null,
+      notice: s.notice || '',
+      toppings: Array.isArray(s.toppings) ? s.toppings : null,
+      floor: typeof s.floor === 'number' && s.floor > 0 ? s.floor : 1,
+      custom: !!s.custom
     })),
     dishes: arr(payload.dishes).map((x) => ({
       id: x.id, shopId: x.shopId, name: x.name,
       category: x.category || '推荐', description: x.description || '',
-      price: x.price, imageId: x.imageId || null
+      price: x.price, imageId: x.imageId || null,
+      sizes: sortSizes(x.sizes),
+      custom: !!x.custom
     })),
     cart: arr(payload.cart).map((l) => ({
       dishId: l.dishId, shopId: l.shopId, shopName: l.shopName || '',
-      dishName: l.dishName || '', price: l.price, quantity: l.quantity, note: l.note || ''
+      dishName: l.dishName || '', price: l.price, quantity: l.quantity, note: l.note || '',
+      size: l.size || '', done: !!l.done, eatLogId: l.eatLogId || null
     })),
     orders: arr(payload.orders).map((o) => ({
       id: o.id, createdAt: o.createdAt, total: o.total, count: o.count,
@@ -477,7 +655,9 @@ function replaceCloudSnapshot(payload) {
         dishName: l.dishName || '', price: l.price, quantity: l.quantity, note: l.note || ''
       }))
     }))
-  });
+  };
+  ensureFloors(next);
+  save(next);
 }
 
 /** 有本地图片但还没上传过云端的实体。 */
@@ -531,7 +711,7 @@ function resetForLogout() {
 }
 
 module.exports = {
-  init, load,
+  init, load, resetCache,
   localImage, setLocalImage, persistTempImage,
   addShop, deleteShop, addDish,
   changeCartQuantity, cartTotal, toggleCartDone, clearDoneCartLines,

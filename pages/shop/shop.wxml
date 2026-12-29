@@ -95,8 +95,8 @@
 
     <view wx:if="{{!groups.length}}" class="empty-card">
       <view class="empty-emoji">🥬</view>
-      <view class="empty-title">还没有菜品</view>
-      <view class="empty-sub">添加菜名、分类、价格和图片</view>
+      <view class="empty-title">这家窗口的菜单还在补充</view>
+      <view class="empty-sub">可以先看看其他店铺，或由维护者补录菜品</view>
       <button class="btn btn-primary empty-btn" bindtap="toggleForm">＋ 添加菜品</button>
     </view>
 
@@ -118,9 +118,10 @@
       <view class="field-label">价格（元）</view>
       <input class="input" type="digit" value="{{form.priceYuan}}" data-field="priceYuan" bindinput="onFormInput" placeholder="例如 18.5" />
       <view class="field-label">菜品图片（可选）</view>
-      <view class="row">
-        <view class="menu-img dish-img dish-emoji">🍱</view>
-        <view class="grow"></view>
+      <view class="row" bindtap="pickDishImage">
+        <image wx:if="{{form.imagePath}}" class="menu-img dish-img" src="{{form.imagePath}}" mode="aspectFill" />
+        <view wx:else class="menu-img dish-img dish-emoji">🍱</view>
+        <view class="grow muted" style="margin-left: 16rpx;">点击选择图片</view>
       </view>
       <view class="divider" style="margin: 24rpx 0;"></view>
       <view class="row">

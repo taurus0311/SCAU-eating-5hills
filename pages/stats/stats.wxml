@@ -11,7 +11,7 @@
   <!-- 月份切换 + 汇总 -->
   <view class="month-card">
     <view class="month-row">
-      <view class="month-arrow {{canNext ? '' : 'off'}}" bindtap="prevMonth">‹</view>
+      <view class="month-arrow" bindtap="prevMonth">‹</view>
       <view class="month-text">{{monthText}}</view>
       <view class="month-arrow {{canNext ? '' : 'off'}}" bindtap="nextMonth">›</view>
     </view>

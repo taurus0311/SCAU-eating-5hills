@@ -1,5 +1,6 @@
 const store = require('../../utils/store');
 const format = require('../../utils/format');
+const searchUtil = require('../../utils/search');
 
 Page({
   data: {
@@ -52,64 +53,20 @@ Page({
   },
 
   doSearch(kw) {
-    const d = store.load();
-    const hallMap = {};
-    d.halls.forEach((h) => { hallMap[h.id] = h; });
-    const shopMap = {};
-    d.shops.forEach((s) => { shopMap[s.id] = s; });
-    const whereOf = (shop) => {
-      const hall = hallMap[shop.hallId];
-      const multi = hall && Array.isArray(hall.floors) && hall.floors.length >= 2;
-      return hall ? (multi && shop.floor ? hall.name + ' ' + shop.floor + '楼' : hall.name) : '';
-    };
-    const results = [];
-    d.dishes.forEach((dish) => {
-      if (results.length >= 500) return; /* 兜底：极端高频词也不至于撑爆内存 */
-      if (dish.name.indexOf(kw) < 0) return;
-      const shop = shopMap[dish.shopId];
-      let priceText = dish.price ? format.yuan(dish.price) : '';
-      if (Array.isArray(dish.sizes) && dish.sizes.length) {
-        let min = dish.price || 0;
-        dish.sizes.forEach((s) => { if (s.price && (!min || s.price < min)) min = s.price; });
-        priceText = format.yuan(min) + (dish.sizes.length > 1 || (dish.price && dish.sizes.some((s) => s.price !== dish.price)) ? ' 起' : '');
-      }
-      results.push({
-        key: 'd' + dish.id,
-        dishId: dish.id,
-        name: dish.name,
-        priceText,
-        shopId: dish.shopId,
-        shopName: shop ? shop.name : '',
-        hallId: dish.shopId && shop ? shop.hallId : 0,
-        hallName: shop && hallMap[shop.hallId] ? hallMap[shop.hallId].name : '',
-        where: shop ? whereOf(shop) : '',
-        hallSort: shop ? ((hallMap[shop.hallId] && hallMap[shop.hallId].sort) || 0) : 0,
-        floorSort: shop ? (shop.floor || 1) : 0,
-        shopSort: dish.shopId
-      });
-    });
-    /* 按食堂 → 楼层 → 店铺排序，同一家店的菜挨在一起 */
-    results.sort((a, b) => a.hallSort - b.hallSort || a.floorSort - b.floorSort ||
-      a.shopSort - b.shopSort || (a.name < b.name ? -1 : 1));
-    results.forEach((x) => {
-      delete x.hallSort; delete x.floorSort; delete x.shopSort;
-    });
-    /* 第一步视图：有命中的食堂汇总 */
-    const hallAgg = {};
-    results.forEach((x) => {
-      if (!hallAgg[x.hallId]) {
-        hallAgg[x.hallId] = { hallId: x.hallId, hallName: x.hallName || '未知食堂', count: 0, shops: {} };
-      }
-      hallAgg[x.hallId].count += 1;
-      hallAgg[x.hallId].shops[x.shopId] = true;
-    });
-    const searchHalls = Object.keys(hallAgg).map((k) => {
-      const h = hallAgg[k];
-      return { hallId: h.hallId, hallName: h.hallName, count: h.count, shopCount: Object.keys(h.shops).length };
-    });
-    this._allResults = results;
+    const found = searchUtil.searchDishes(store.load(), kw, format.yuan);
+    this._allResults = found.results;
     this._hallResults = [];
-    this.setData({ searchStep: 'halls', searchHalls, selHallName: '', results: [], total: results.length });
+    this.setData({
+      searchStep: 'halls',
+      searchHalls: found.searchHalls,
+      selHallName: '',
+      results: [],
+      total: found.results.length
+    });
+  },
+
+  goBack() {
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/halls/halls' }) });
   },
 
   tapSearchHall(e) {

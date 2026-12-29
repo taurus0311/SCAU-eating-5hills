@@ -18,6 +18,7 @@ Page({
       this.getTabBar().setData({ selected: 1 });
     }
     this.refresh();
+    this.unsubscribe();
     this._unsub = getApp().subscribe(() => this.refresh());
   },
 
@@ -44,6 +45,7 @@ Page({
         groups.push(g);
       }
       g.lines.push({
+        lineKey: l.dishId + ':' + (l.note || '') + ':' + (l.size || ''),
         dishId: l.dishId,
         note: l.note || '',
         size: l.size || '',

@@ -1,5 +1,4 @@
 const store = require('../../utils/store');
-const format = require('../../utils/format');
 const config = require('../../config');
 const likes = require('../../utils/likes');
 const voteIcons = require('../../utils/vote-icons');
@@ -18,7 +17,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '华农食堂订餐 · 六大食堂菜单随手查', path: '/pages/halls/halls' };
+    return { title: '华农食堂 · 六大食堂菜单随手查', path: '/pages/halls/halls' };
   },
 
   onShow() {
@@ -29,6 +28,21 @@ Page({
     /* 作者点赞：本地即时显示（含自己的票），后台拉汇总校准 */
     likes.get(AUTHOR_TARGET).then((v) => {
       if (v) this.setData({ authorLikes: v });
+    });
+  },
+
+  onHide() { likes.flushNow(); },
+  onUnload() { likes.flushNow(); },
+
+  exportSeed() {
+    const payload = store.exportSeed();
+    const text = 'module.exports = ' + JSON.stringify(payload, null, 2) + ';\n';
+    wx.setClipboardData({
+      data: text,
+      success: () => {
+        this.setData({ seedText: text });
+        wx.showToast({ title: '已复制菜单数据包', icon: 'success' });
+      }
     });
   },
 

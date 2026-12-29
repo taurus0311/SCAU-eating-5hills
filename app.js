@@ -2,6 +2,7 @@ const api = require('./utils/api');
 const sync = require('./utils/sync');
 const store = require('./utils/store');
 const config = require('./config');
+const likes = require('./utils/likes');
 
 App({
   globalData: {
@@ -33,6 +34,10 @@ App({
 
   onShow() {
     this.autoSync();
+  },
+
+  onHide() {
+    likes.flushNow();
   },
 
   setStatus(payload) {

@@ -13,6 +13,8 @@
     <view class="section-title">菜单数据</view>
     <view class="row"><view class="grow muted">店铺</view><view>{{shopCount}} 家</view></view>
     <view class="row"><view class="grow muted">菜品</view><view>{{dishCount}} 道</view></view>
+    <button class="btn btn-primary export-btn" bindtap="exportSeed">生成菜单数据包</button>
+    <view class="muted export-hint">复制后可粘贴替换 data/seed.js，用于发布新菜单。</view>
   </view>
 
   <view class="card about">

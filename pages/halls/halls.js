@@ -44,15 +44,15 @@ Page({
     /* 问候区收起状态：列表上滑时收起、回到顶部展开 */
     compact: false,
     listTop: 0,
-    rnd: { show: false, step: 'pick', pool: [], poolName: '', flashName: '', result: null }
+    rnd: { show: false, step: 'pick', poolName: '', flashName: '', result: null }
   },
 
   onShareAppMessage() {
-    return { title: '华农食堂订餐 · 六大食堂菜单随手查', path: '/pages/halls/halls' };
+    return { title: '华农食堂 · 六大食堂菜单随手查', path: '/pages/halls/halls' };
   },
 
   onShareTimeline() {
-    return { title: '华农食堂订餐 · 六大食堂菜单随手查' };
+    return { title: '华农食堂 · 六大食堂菜单随手查' };
   },
 
   onShow() {
@@ -63,6 +63,7 @@ Page({
     if (saved && saved !== this.data.hallId) this.setData({ hallId: saved });
     this.refresh();
     this.loadVotes();
+    this.unsubscribe();
     this._unsub = getApp().subscribe(() => this.refresh());
   },
 
@@ -114,6 +115,8 @@ Page({
     /* 稻香园等按 seed 数组顺序展示：先查每个店在数据包里的下标 */
     const seedOrder = {};
     seed.shops.forEach((s, i) => { seedOrder[s.id] = i; });
+    const dishCount = {};
+    d.dishes.forEach((x) => { dishCount[x.shopId] = (dishCount[x.shopId] || 0) + 1; });
     const shops = d.shops
       .filter((s) => s.hallId === hallId)
       .filter((s) => !showFloorBar || !floorId || (s.floor || 1) === floorId)
@@ -126,8 +129,8 @@ Page({
         description: s.description || '',
         imageId: s.imageId,
         floor: s.floor || 1,
-        custom: !seedShopIds().has(s.id),
-        dishCount: d.dishes.filter((x) => x.shopId === s.id).length,
+        custom: !!s.custom || !seedShopIds().has(s.id),
+        dishCount: dishCount[s.id] || 0,
         image: store.localImage('shops', s.id) || shopImage.get(s.name, s.description)
       }));
     app.globalData.selectedHallId = hallId;
@@ -299,7 +302,7 @@ Page({
   isRandomMain(dish) {
     if (!dish.price || dish.price < 300) return false; /* 3元以下多为加料/鸡蛋/米饭一两/串类 */
     const cat = dish.category || '';
-    if (/加料|加菜|饮品|饮料|称重|烧烤|烤串|单点|小食|糖水|包点/.test(cat)) return false;
+    if (/加料|加菜|饮品|饮料|奶茶|果茶|称重|烧烤|烤串|单点|小食|糖水|包点/.test(cat)) return false;
     const text = dish.name + ' ' + (dish.description || '');
     if (/另加|元\/串|元\/两|元\/kg|元\/50|元\/根|元\/杯|元\/块/.test(text)) return false;
     /* 精确匹配饮品名，避免误伤名称带"可乐"的汉堡套餐 */
@@ -309,7 +312,8 @@ Page({
 
   openRandom() {
     this.stopSpin();
-    this.setData({ rnd: { show: true, step: 'pick', pool: [], poolName: '', flashName: '', result: null } });
+    this._rndPool = [];
+    this.setData({ rnd: { show: true, step: 'pick', poolName: '', flashName: '', result: null } });
   },
 
   closeRandom() {
@@ -348,13 +352,14 @@ Page({
       return;
     }
     const poolName = hallId === 0 ? '全部食堂' : (hallMap[hallId] ? hallMap[hallId].name : '');
-    this.setData({ 'rnd.pool': pool, 'rnd.poolName': poolName });
+    this._rndPool = pool;
+    this.setData({ 'rnd.poolName': poolName });
     this.spin();
   },
 
   spin() {
     this.stopSpin();
-    const pool = this.data.rnd.pool;
+    const pool = this._rndPool || [];
     if (!pool.length) return;
     this.setData({ 'rnd.step': 'spinning' });
     let n = 0;

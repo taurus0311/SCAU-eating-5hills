@@ -33,6 +33,15 @@
   margin-bottom: 8rpx;
 }
 
+.export-btn {
+  margin-top: 24rpx;
+}
+
+.export-hint {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+}
+
 .gap {
   width: 20rpx;
 }

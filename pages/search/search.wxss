@@ -22,6 +22,17 @@ page {
   flex-shrink: 0;
 }
 
+.search-back-btn {
+  flex-shrink: 0;
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 48rpx;
+  text-align: center;
+  font-size: 48rpx;
+  color: #202720;
+  margin-right: 8rpx;
+}
+
 .search-ico {
   font-size: 28rpx;
   margin-right: 14rpx;

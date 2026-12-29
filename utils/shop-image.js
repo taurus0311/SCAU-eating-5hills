@@ -1,7 +1,7 @@
 /**
  * 店铺卡片默认图：按店名/描述关键词映射到 15 大类插画。
  * 实拍图优先，本模块只做 fallback。
- * BASE 与 food-image.js 一致：miniprogram/images/food/*.jpg
+ * BASE 与 food-image.js 一致：images/food/*.jpg
  */
 const BASE = '/images/food/';
 

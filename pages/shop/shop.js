@@ -39,7 +39,8 @@ Page({
 
   onLoad(query) {
     const shopId = Number(query.shopId) || 0;
-    const shopName = decodeURIComponent(query.name || '店铺');
+    let shopName = query.name || '店铺';
+    try { shopName = decodeURIComponent(shopName); } catch (e) { /* 非法百分号序列时沿用原字符串 */ }
     const floor = Number(query.floor) || 0;
     this.setData({ shopId, shopName, floorId: floor, floorText: floor ? floor + '楼' : '' });
     /* 定位跳转：dish 参数，只滚动定位 + 高亮加深，不弹加购弹窗 */
@@ -54,6 +55,7 @@ Page({
 
   onShow() {
     this.refresh();
+    this.unsubscribe();
     this._unsub = getApp().subscribe(() => this.refresh());
   },
 
@@ -96,7 +98,9 @@ Page({
       const inCart = d.cart
         .filter((l) => l.dishId === x.id)
         .reduce((s, l) => s + l.quantity, 0);
-      const sizes = Array.isArray(x.sizes) && x.sizes.length ? x.sizes : null;
+      const sizes = Array.isArray(x.sizes) && x.sizes.length
+        ? x.sizes.slice().sort((a, b) => (a.price || 0) - (b.price || 0))
+        : null;
       g.dishes.push({
         id: x.id,
         name: x.name,
@@ -298,7 +302,8 @@ Page({
     const shop = d.shops.find((s) => s.id === this.data.shopId);
     const rawToppings = shop && Array.isArray(shop.toppings) ? shop.toppings : [];
     const sizes = dish.sizes
-      ? dish.sizes.map((s) => ({ name: s.name, price: s.price, priceText: format.yuan(s.price) }))
+      ? dish.sizes.slice().sort((a, b) => (a.price || 0) - (b.price || 0))
+        .map((s) => ({ name: s.name, price: s.price, priceText: format.yuan(s.price) }))
       : null;
     const base = sizes ? sizes[0].price : dish.price;
     this.setData({
@@ -358,6 +363,11 @@ Page({
     });
   },
 
+  warnMarketPrice(price) {
+    if (price) return;
+    wx.showToast({ title: '时价菜按 0 元记入清单', icon: 'none' });
+  },
+
   confirmAdd() {
     const m = this.data.modal;
     if (!m) return;
@@ -369,7 +379,8 @@ Page({
     this.setData({ modal: null });
     this.refresh();
     sync.scheduleSync();
-    wx.showToast({ title: '已存入想吃清单', icon: 'success' });
+    if (!m.price) this.warnMarketPrice(0);
+    else wx.showToast({ title: '已存入想吃清单', icon: 'success' });
   },
 
   quickAdd(e) {
@@ -384,7 +395,8 @@ Page({
     store.changeCartQuantity(id, '', 1);
     this.refresh();
     sync.scheduleSync();
-    wx.showToast({ title: '已存入想吃清单', icon: 'success' });
+    if (dish && !dish.price) this.warnMarketPrice(0);
+    else wx.showToast({ title: '已存入想吃清单', icon: 'success' });
   },
 
   /* ----- 添加菜品 ----- */
@@ -401,6 +413,19 @@ Page({
   onFormInput(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ ['form.' + field]: e.detail.value });
+  },
+
+  pickDishImage() {
+    wx.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const path = res.tempFilePaths && res.tempFilePaths[0];
+        if (!path) return;
+        this.setData({ 'form.imagePath': store.persistTempImage(path) });
+      }
+    });
   },
 
   saveDish() {

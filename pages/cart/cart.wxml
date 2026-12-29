@@ -14,7 +14,7 @@
       <view class="shop-group" wx:for="{{groups}}" wx:key="shopId" wx:for-item="group">
         <view class="group-name">{{group.shopName}}</view>
         <view class="divider"></view>
-        <view class="line {{item.done ? 'done' : ''}}" wx:for="{{group.lines}}" wx:key="index"
+        <view class="line {{item.done ? 'done' : ''}}" wx:for="{{group.lines}}" wx:key="lineKey"
           data-dishid="{{item.dishId}}" data-note="{{item.note}}" data-size="{{item.size}}">
           <view class="check {{item.done ? 'on' : ''}}"
             data-dishid="{{item.dishId}}" data-note="{{item.note}}" data-size="{{item.size}}" catchtap="toggleDone">{{item.done ? '✓' : ''}}</view>
