@@ -10,14 +10,14 @@
   ],
   "window": {
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F6F8F5",
+    "navigationBarBackgroundColor": "#F6F7F9",
     "navigationBarTitleText": "华农食堂",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F6F8F5"
+    "backgroundColor": "#F6F7F9"
   },
   "tabBar": {
     "custom": true,
-    "color": "#7C867E",
+    "color": "#66706A",
     "selectedColor": "#31845D",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
@@ -29,5 +29,7 @@
     ]
   },
   "style": "v2",
+  "resizable": true,
+  "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }

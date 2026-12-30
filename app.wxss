@@ -1,21 +1,28 @@
 /* ================= 设计令牌（与 Android 端一致） =================
    Leaf     #31845D  主色
    LeafDark #176342  深绿（价格/强调）
-   Canvas   #F6F8F5  页面底色
+   Canvas   #F6F7F9  页面底色
    Ink      #202720  正文
-   Muted    #7C867E  辅助文字
-   Line     #E8ECE7  分隔线
-   ChipSel  #E8F3EC  选中胶囊底
-   SideBg   #F0F3EF  侧栏底
-   StatBg   #F3F7F3  统计小格底
-   ToggleBg #E9EEE9  分段切换底
-   渐变占位  #E4EEE7 → #F8EBDD
-   Danger   #B64035
+   Muted    #66706A  辅助文字
+   Line     #E6E8EB  分隔线
 ================================================================= */
 
 page {
-  background: #F6F8F5;
-  color: #202720;
+  --bg-page: #F6F7F9;
+  --bg-card: #ffffff;
+  --text-primary: #202720;
+  --text-secondary: #66706A;
+  --border-subtle: #E6E8EB;
+  --accent: #31845D;
+  --accent-dark: #176342;
+  --gold: #C98A2D;
+  --gold-bg: #F6EBD3;
+  --danger: #A15A52;
+  --danger-bg: #F6EEEE;
+  --glass-bg: rgba(255, 255, 255, 0.96);
+  --glass-bg-blur: rgba(255, 255, 255, 0.76);
+  background: var(--bg-page);
+  color: var(--text-primary);
   font-size: 28rpx;
   line-height: 1.55;
 }
@@ -32,47 +39,48 @@ page {
 }
 
 .muted {
-  color: #7C867E;
+  color: var(--text-secondary);
   font-size: 24rpx;
 }
 
 .divider {
   height: 1rpx;
-  background: #E8ECE7;
+  background: var(--border-subtle);
 }
 
-/* 卡片：白底大圆角 */
 .card {
-  background: #ffffff;
+  background: var(--bg-card);
+  border: 1rpx solid var(--border-subtle);
   border-radius: 36rpx;
   padding: 28rpx;
 }
 
-/* 文字按钮（对应 Compose TextButton） */
 .link {
-  color: #31845D;
+  color: var(--accent);
   font-size: 26rpx;
   padding: 8rpx 12rpx;
 }
 
 .link.muted-link {
-  color: #7C867E;
+  color: var(--text-secondary);
   font-size: 24rpx;
 }
 
 .link.danger-link {
-  color: #B64035;
+  color: var(--danger);
 }
 
-/* 按钮 */
 .btn {
   border-radius: 30rpx;
   font-size: 30rpx;
   padding: 22rpx 36rpx;
+  min-height: 80rpx;
   line-height: 1.4;
   text-align: center;
   border: none;
   font-weight: 500;
+  box-sizing: border-box;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn::after {
@@ -80,7 +88,7 @@ page {
 }
 
 .btn-primary {
-  background: #31845D;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -90,15 +98,15 @@ page {
 }
 
 .btn-ghost {
-  background: #ffffff;
-  color: #31845D;
-  border: 2rpx solid #E8ECE7;
+  background: var(--bg-card);
+  color: var(--accent);
+  border: 1rpx solid var(--border-subtle);
 }
 
 .btn-danger-ghost {
-  background: #ffffff;
-  color: #B64035;
-  border: 2rpx solid #E8ECE7;
+  background: var(--bg-card);
+  color: var(--danger);
+  border: 1rpx solid var(--border-subtle);
 }
 
 .btn-block {
@@ -110,12 +118,12 @@ page {
   padding: 12rpx 28rpx;
   font-size: 24rpx;
   border-radius: 24rpx;
+  min-height: 72rpx;
 }
 
-/* 输入 */
 .input {
-  background: #ffffff;
-  border: 2rpx solid #E8ECE7;
+  background: var(--bg-card);
+  border: 1rpx solid var(--border-subtle);
   border-radius: 28rpx;
   padding: 20rpx 26rpx;
   font-size: 28rpx;
@@ -123,8 +131,8 @@ page {
 }
 
 .textarea {
-  background: #ffffff;
-  border: 2rpx solid #E8ECE7;
+  background: var(--bg-card);
+  border: 1rpx solid var(--border-subtle);
   border-radius: 28rpx;
   padding: 20rpx 26rpx;
   font-size: 26rpx;
@@ -135,12 +143,11 @@ page {
 
 .field-label {
   font-size: 24rpx;
-  color: #202720;
+  color: var(--text-primary);
   font-weight: 500;
   margin: 8rpx 0 12rpx;
 }
 
-/* 图片占位：渐变 + emoji */
 .menu-img {
   background: linear-gradient(135deg, #E4EEE7 0%, #F8EBDD 100%);
   display: flex;
@@ -156,19 +163,20 @@ page {
   border-radius: 28rpx;
 }
 
-/* 数量步进器：圆形 − / 绿色圆形 ＋ */
 .stepper {
   display: flex;
   align-items: center;
 }
 
-.stepper-btn {
-  width: 60rpx;
-  height: 60rpx;
+/* 类名写两遍：基础库的 wx-button[size=mini] 比单个类优先，会改掉 display、字号和内边距 */
+.stepper-btn.stepper-btn {
+  width: 80rpx;
+  height: 80rpx;
+  min-height: 80rpx;
   border-radius: 50%;
-  background: #ffffff;
-  border: 2rpx solid #E8ECE7;
-  color: #7C867E;
+  background: var(--bg-card);
+  border: 1rpx solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: 34rpx;
   display: flex;
   align-items: center;
@@ -177,10 +185,11 @@ page {
   margin: 0;
   line-height: 1;
   box-sizing: border-box;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.stepper-btn.plus {
-  background: #31845D;
+.stepper-btn.stepper-btn.plus {
+  background: var(--accent);
   border: none;
   color: #ffffff;
 }
@@ -189,36 +198,39 @@ page {
   min-width: 64rpx;
   text-align: center;
   font-size: 28rpx;
-  color: #202720;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 胶囊筛选（对应 Compose FilterChip） */
 .chip {
   display: inline-flex;
   align-items: center;
   padding: 14rpx 30rpx;
+  min-height: 64rpx;
   border-radius: 40rpx;
   font-size: 26rpx;
-  color: #7C867E;
+  color: var(--text-secondary);
   background: transparent;
   margin-right: 16rpx;
+  box-sizing: border-box;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chip.on {
   background: #E8F3EC;
-  color: #176342;
+  color: var(--accent-dark);
   font-weight: 600;
+  animation: chipOn 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 状态小标签 */
 .tag {
   display: inline-flex;
   align-items: center;
   padding: 6rpx 18rpx;
   border-radius: 999rpx;
   font-size: 22rpx;
-  background: #E8F3EC;
-  color: #176342;
+  background: #F0F3EF;
+  color: #5A635D;
 }
 
 .tag.warn {
@@ -227,18 +239,19 @@ page {
 }
 
 .tag.error {
-  background: #fcebeb;
-  color: #a32d2d;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
-/* 空状态卡片 */
 .empty-card {
-  background: #ffffff;
+  background: var(--bg-card);
+  border: 1rpx solid var(--border-subtle);
   border-radius: 36rpx;
   padding: 44rpx 44rpx 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
+  animation: fadeRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .empty-emoji {
@@ -248,13 +261,13 @@ page {
 .empty-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #202720;
+  color: var(--text-primary);
   margin-top: 18rpx;
 }
 
 .empty-sub {
   font-size: 24rpx;
-  color: #7C867E;
+  color: var(--text-secondary);
   margin-top: 10rpx;
   text-align: center;
 }
@@ -263,7 +276,6 @@ page {
   margin-top: 24rpx;
 }
 
-/* 弹窗 */
 .mask {
   position: fixed;
   inset: 0;
@@ -271,27 +283,168 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 99;
+  z-index: 1000;
   padding: 48rpx;
+  animation: maskIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mask.leaving {
+  animation: maskOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
 }
 
 .modal {
   width: 100%;
-  background: #ffffff;
+  background: var(--bg-card);
   border-radius: 32rpx;
   padding: 36rpx 32rpx 32rpx;
   max-height: 80vh;
   overflow-y: auto;
+  animation: modalIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mask.leaving .modal {
+  animation: modalOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.press-hover {
+  transform: scale(0.98);
+  opacity: 0.88;
+}
+
+.press-hover-soft {
+  opacity: 0.78;
+}
+
+.price-row {
+  display: flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-dark);
+}
+
+.price-yen { font-size: 22rpx; font-weight: 600; margin-right: 2rpx; }
+.price-int { font-size: 32rpx; font-weight: 700; }
+.price-dec, .price-suffix { font-size: 22rpx; font-weight: 600; }
+
+.h-scroll-fade {
+  position: relative;
+}
+
+.h-scroll-fade::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 48rpx;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(246, 247, 249, 0), var(--bg-page));
+}
+
+.glass-fallback {
+  background: var(--glass-bg);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface {
+    background: var(--glass-bg-blur);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1rpx solid rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.9), 0 8rpx 28rpx rgba(15, 23, 42, 0.08);
+  }
+}
+
+.no-glass .glass-surface,
+.no-glass.glass-surface,
+page.no-glass .glass-surface {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.page-locked {
+  overflow: hidden;
+  height: 100%;
+}
+
+@keyframes maskIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes maskOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(24rpx); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes modalOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.98) translateY(16rpx); }
+}
+
+@keyframes chipOn {
+  from { transform: scale(0.96); opacity: 0.72; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes fadeRise {
+  from { opacity: 0; transform: translateY(12rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes votePop {
+  0% { transform: scale(0.86); }
+  62% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tickPop {
+  0% { transform: scale(0.72); opacity: 0.4; }
+  64% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes addPop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badgeBounce {
+  0% { transform: scale(0.72); }
+  58% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask,
+  .mask.leaving,
+  .modal,
+  .mask.leaving .modal,
+  .chip.on,
+  .empty-card,
+  .btn,
+  .chip,
+  .stepper-btn {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .modal-title {
   font-size: 34rpx;
   font-weight: 700;
-  color: #202720;
+  color: var(--text-primary);
   margin-bottom: 20rpx;
 }
 
-/* 提示条 */
 .banner {
   border-radius: 24rpx;
   padding: 20rpx 26rpx;
@@ -300,11 +453,89 @@ page {
 }
 
 .banner.error {
-  background: #fcebeb;
-  color: #a32d2d;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .banner.info {
   background: #E8F3EC;
-  color: #176342;
+  color: var(--accent-dark);
+}
+
+.hit-target {
+  min-width: 80rpx;
+  min-height: 80rpx;
+}
+
+/* 弹层底部按钮行、分隔线 */
+.sheet-actions { margin-top: 32rpx; }
+.sheet-actions.end { justify-content: flex-end; }
+.sheet-divider { margin: 24rpx 0; }
+
+/* 宽屏锚定 px，避免 rpx 随视口放大。放在文件末尾，保证同优先级时能盖过上面的 rpx。 */
+@media (min-width: 600px) {
+  page { font-size: 15px; }
+  .muted { font-size: 13px; }
+  .card { border-radius: 18px; padding: 16px; }
+  .link { font-size: 13px; padding: 4px 8px; }
+  .link.muted-link { font-size: 12px; }
+  .btn {
+    border-radius: 14px;
+    font-size: 15px;
+    padding: 10px 18px;
+    min-height: 44px;
+  }
+  .btn-sm {
+    padding: 8px 14px;
+    font-size: 13px;
+    border-radius: 12px;
+    min-height: 36px;
+  }
+  .input, .textarea {
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 15px;
+    margin-bottom: 12px;
+  }
+  .textarea { min-height: 72px; }
+  .field-label { font-size: 13px; margin: 4px 0 6px; }
+  .chip {
+    padding: 6px 14px;
+    min-height: 34px;
+    border-radius: 17px;
+    font-size: 13px;
+    margin-right: 8px;
+  }
+  .tag { font-size: 12px; padding: 3px 10px; }
+  .empty-card { border-radius: 18px; padding: 28px 24px 24px; }
+  .empty-emoji { font-size: 36px; }
+  .empty-title { font-size: 16px; margin-top: 10px; }
+  .empty-sub { font-size: 13px; margin-top: 6px; }
+  .empty-btn { margin-top: 16px; }
+  .stepper-btn.stepper-btn { width: 40px; height: 40px; min-height: 40px; font-size: 18px; }
+  .stepper-num { min-width: 32px; font-size: 15px; }
+  .thumb { width: 72px; height: 72px; border-radius: 14px; }
+  .price-yen, .price-dec, .price-suffix { font-size: 12px; }
+  .price-yen { margin-right: 1px; }
+  .price-int { font-size: 17px; }
+  .h-scroll-fade::after { width: 24px; }
+  .mask { padding: 24px; }
+  .modal { border-radius: 18px; padding: 20px 18px 18px; }
+  .modal-title { font-size: 18px; margin-bottom: 10px; }
+  .banner { border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+  .hit-target { min-width: 40px; min-height: 40px; }
+  .sheet-actions { margin-top: 16px; }
+  .sheet-divider { margin: 14px 0; }
+}
+
+@media (min-width: 900px) {
+  .card { padding: 18px; }
+}
+
+@media (max-width: 360px) {
+  page { font-size: 26rpx; }
+  .chip { padding: 10rpx 20rpx; font-size: 22rpx; margin-right: 10rpx; }
+  .btn { font-size: 28rpx; padding: 18rpx 24rpx; }
+  .price-int { font-size: 28rpx; }
+  .empty-card { padding: 32rpx 28rpx; }
 }

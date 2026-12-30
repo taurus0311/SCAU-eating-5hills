@@ -1,35 +1,58 @@
-<view class="home">
-  <!-- 菜品搜索入口：跳转到独立搜索页，返回手势可回首页 -->
-  <view class="search-bar" bindtap="goSearch">
+<page-meta page-style="{{rank.show || rnd.show || pending ? 'overflow: hidden;' : ''}}"></page-meta>
+<view class="home {{noGlass ? 'no-glass' : ''}} {{layoutWide ? 'layout-wide' : ''}} {{layoutBp ? 'bp-' + layoutBp : ''}} {{rank.show || rnd.show || pending ? 'page-locked' : ''}}">
+  <view class="search-bar glass-fallback {{scrolled ? 'glass-surface' : ''}}" hover-class="press-hover" hover-stay-time="70" bindtap="goSearch">
     <text class="search-ico">🔍</text>
     <text class="search-ph-txt">想吃啥？搜菜名，比如 猪脚饭</text>
   </view>
+  <view class="h-scroll-fade">
+    <scroll-view class="quick-filters" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-price="lt10" bindtap="goQuickFilter">10元以下</view>
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-price="10to15" bindtap="goQuickFilter">10–15元</view>
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-tag="value" bindtap="goQuickFilter">性价比高</view>
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-tag="breakfast" bindtap="goQuickFilter">早餐</view>
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-tag="night" bindtap="goQuickFilter">夜宵烧烤</view>
+      <view class="quick-chip" hover-class="press-hover" hover-stay-time="70" data-tag="drink" bindtap="goQuickFilter">饮品甜品</view>
+    </scroll-view>
+  </view>
 
-  <!-- 问候语（列表上滑时自动收起，腾出空间显示更多店铺） -->
   <view class="greet {{compact ? 'compact' : ''}}">
     <view class="greet-title">今天想吃点什么？</view>
     <view class="greet-row">
       <view class="greet-sub">按食堂浏览，找到你想吃的那一家</view>
-      <view class="dice-btn" bindtap="openRandom">
+      <view class="dice-btn" hover-class="press-hover" hover-stay-time="70" bindtap="openRandom">
         <text class="dice-ico">🎲</text>
         <text class="dice-txt">不知道吃啥？</text>
       </view>
     </view>
   </view>
 
-  <!-- 左侧食堂栏 + 右侧店铺列表 -->
+  <scroll-view class="hall-chips" scroll-x enhanced show-scrollbar="{{false}}">
+    <view
+      wx:for="{{halls}}"
+      wx:key="id"
+      class="hall-chip {{item.id === hallId ? 'on' : ''}}"
+      hover-class="press-hover"
+      hover-stay-time="70"
+      data-id="{{item.id}}"
+      bindtap="selectHall"
+    >{{item.name}}</view>
+  </scroll-view>
+
   <view class="body">
     <scroll-view class="side" scroll-y enhanced show-scrollbar="{{false}}">
       <view
         wx:for="{{halls}}"
         wx:key="id"
         class="side-item {{item.id === hallId ? 'on' : ''}}"
+        hover-class="press-hover-soft"
+        hover-stay-time="70"
         data-id="{{item.id}}"
         bindtap="selectHall"
       >
         <view wx:if="{{item.id === hallId}}" class="side-bar"></view>
         <text class="side-name">{{item.name}}</text>
       </view>
+      <view class="side-tail"></view>
     </scroll-view>
 
     <view class="main-col">
@@ -38,46 +61,39 @@
           <view class="hall-name">{{hallName || '食堂'}}</view>
           <view class="muted">{{shops.length}} 家店铺</view>
         </view>
-        <view class="rank-btn" bindtap="openRank">
+        <view class="rank-btn" hover-class="press-hover" hover-stay-time="70" bindtap="openRank">
           <text class="rank-ico">🏆</text>
           <text class="rank-txt">排行榜</text>
         </view>
       </view>
 
-      <!-- 楼层筛选（多层食堂才显示，固定在列表上方） -->
       <view wx:if="{{showFloorBar}}" class="floor-bar">
-        <view class="floor-chip {{floorId === 0 ? 'on' : ''}}" data-floor="0" bindtap="selectFloor">全部</view>
+        <view class="floor-chip {{floorId === 0 ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-floor="0" bindtap="selectFloor">全部</view>
         <view wx:for="{{floors}}" wx:key="*this"
           class="floor-chip {{floorId === item ? 'on' : ''}}"
+          hover-class="press-hover" hover-stay-time="70"
           data-floor="{{item}}" bindtap="selectFloor">{{item}}楼</view>
         <view wx:if="{{floorNote}}" class="floor-note">{{floorNote}}</view>
       </view>
 
       <scroll-view class="main-list" scroll-y enhanced show-scrollbar="{{false}}" bindscroll="onListScroll" bindtouchend="onListTouchEnd" bindscrolltoupper="onListTop" upper-threshold="120" scroll-top="{{listTop}}">
-      <view
-        class="shop-card"
+      <view class="shop-grid">
+      <shop-card
         wx:for="{{shops}}"
         wx:key="id"
-        data-id="{{item.id}}"
-        data-name="{{item.name}}"
-        data-floor="{{item.floor}}"
-        bindtap="openShop"
-      >
-        <image wx:if="{{item.image}}" class="menu-img thumb" src="{{item.image}}" mode="aspectFill" />
-        <view wx:else class="menu-img thumb shop-emoji">🍲</view>
-        <view class="grow info">
-          <view class="shop-name">{{item.name}} <text wx:if="{{showFloorBar}}" class="floor-badge">{{item.floor}}楼</text></view>
-          <view class="shop-desc">{{item.description || '欢迎选购 · ' + item.dishCount + ' 款菜品'}}</view>
-          <view class="shop-meta">
-            <text wx:if="{{votes[item.id]}}" class="vote-info">👍 {{votes[item.id].up}} · 👎 {{votes[item.id].down}} · </text>{{item.dishCount}} 款菜品 · 进入菜单 ›
-          </view>
-        </view>
-        <view wx:if="{{item.custom}}" class="link muted-link del" data-id="{{item.id}}" catchtap="askDelete">删除</view>
+        shop="{{item}}"
+        show-floor="{{showFloorBar}}"
+        votes="{{votes[item.id]}}"
+        bind:open="openShop"
+        bind:delete="askDelete"
+      />
       </view>
 
       <view wx:if="{{!shops.length}}" class="empty-card">
         <view class="empty-emoji">🥬</view>
         <view class="empty-title">这里还没有店铺</view>
+        <view class="empty-sub">换个食堂或楼层看看，也可以先去搜一道想吃的菜</view>
+        <button class="btn btn-primary empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="goSearch">去搜菜</button>
       </view>
 
       <view class="tail-space"></view>
@@ -85,80 +101,95 @@
     </view>
   </view>
 
-  <!-- 店铺排行榜弹窗 -->
-  <view wx:if="{{rank.show}}" class="mask" bindtap="closeRank">
-    <view class="modal" catchtap="noop">
-      <view class="dice-close" bindtap="closeRank">✕</view>
-      <view class="modal-title">🏆 店铺排行榜</view>
-      <view class="rank-tabs">
-        <view class="rank-tab {{rank.mode === 'up' ? 'on' : ''}}" data-mode="up" bindtap="setRankMode">👍 赞最多</view>
-        <view class="rank-tab {{rank.mode === 'down' ? 'on' : ''}}" data-mode="down" bindtap="setRankMode">👎 踩最多</view>
-      </view>
-      <view class="muted">{{rank.mode === 'up' ? '按收到的点赞总数排序' : '按收到的点踩总数排序'}}</view>
-      <scroll-view scroll-y class="rank-list" enhanced show-scrollbar="{{false}}">
-        <view class="rank-item" wx:for="{{rank.list}}" wx:key="shopId">
-          <view class="rank-no {{item.no <= 3 ? 'top' : ''}}">{{item.no}}</view>
-          <view class="grow">
-            <view class="rank-name">{{item.name}}<text wx:if="{{item.flagged}}" class="rank-flag">疑似刷赞</text></view>
-            <view class="rank-where">{{item.where}}</view>
-          </view>
-          <view class="rank-votes">👍 {{item.up}}<text class="rank-down"> · 👎 {{item.down}}</text></view>
-        </view>
-        <view wx:if="{{!rank.list.length}}" class="empty-card">
-          <view class="empty-emoji">🏆</view>
-          <view class="empty-title">还没有店铺收到赞，去店铺页点一个吧</view>
-        </view>
-      </scroll-view>
+  <bottom-sheet show="{{rank.show}}" leaving="{{rank.leaving}}" no-glass="{{noGlass}}" bind:close="closeRank">
+    <view class="dice-close" hover-class="press-hover" hover-stay-time="70" bindtap="closeRank">✕</view>
+    <view class="modal-title">🏆 店铺排行榜</view>
+    <view class="rank-tabs">
+      <view class="rank-tab {{rank.mode === 'up' ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-mode="up" bindtap="setRankMode">👍 赞最多</view>
+      <view class="rank-tab {{rank.mode === 'down' ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-mode="down" bindtap="setRankMode">👎 踩最多</view>
     </view>
-  </view>
-
-  <!-- 今天吃什么弹窗 -->
-  <view wx:if="{{rnd.show}}" class="mask" bindtap="closeRandom">
-    <view class="modal" catchtap="noop">
-      <view class="dice-close" bindtap="closeRandom">✕</view>
-      <!-- 第一步：选食堂 -->
-      <block wx:if="{{rnd.step === 'pick'}}">
-        <view class="modal-title">今天吃什么？🎲</view>
-        <view class="muted">选一个地方，从它的菜单里随机挑一道</view>
-        <view class="dice-halls">
-          <view class="dice-hall all" data-id="0" bindtap="pickRandomHall">🎲 都可以</view>
-          <view class="dice-hall" wx:for="{{halls}}" wx:key="id"
-            data-id="{{item.id}}" bindtap="pickRandomHall">{{item.name}}</view>
+    <view class="muted">{{rank.mode === 'up' ? '按收到的点赞总数排序' : '按收到的点踩总数排序'}}</view>
+    <view class="rank-list">
+      <view class="rank-item" wx:for="{{rank.list}}" wx:key="shopId">
+        <view class="rank-no {{item.no <= 3 ? 'top' : ''}}">{{item.no}}</view>
+        <view class="grow">
+          <view class="rank-name">{{item.name}}<text wx:if="{{item.flagged}}" class="rank-flag">疑似刷赞</text></view>
+          <view class="rank-where">{{item.where}}</view>
         </view>
-      </block>
+        <view class="rank-votes">👍 {{item.up}}<text class="rank-down"> · 👎 {{item.down}}</text></view>
+      </view>
+      <view wx:if="{{!rank.list.length}}" class="empty-card">
+        <view class="empty-emoji">🏆</view>
+        <view class="empty-title">还没有店铺收到赞</view>
+        <view class="empty-sub">去店铺页点一个赞，排行榜就会热闹起来</view>
+        <button class="btn btn-primary empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="closeRank">去逛逛食堂</button>
+      </view>
+    </view>
+  </bottom-sheet>
 
-      <!-- 第二步：抽签中 -->
-      <block wx:elif="{{rnd.step === 'spinning'}}">
-        <view class="dice-spin-emoji">🎲</view>
-        <view class="dice-spin-name">{{rnd.flashName || '……'}}</view>
-        <view class="muted">正在 {{rnd.poolName}} 里挑一道</view>
-      </block>
+  <bottom-sheet show="{{rnd.show}}" leaving="{{rnd.leaving}}" no-glass="{{noGlass}}" bind:close="closeRandom">
+    <view class="dice-close" hover-class="press-hover" hover-stay-time="70" bindtap="closeRandom">✕</view>
+    <block wx:if="{{rnd.step === 'pick'}}">
+      <view class="modal-title">今天吃什么？🎲</view>
+      <view class="muted">选一个地方，从它的菜单里随机挑一道</view>
+      <view class="rnd-filter-toggle" hover-class="press-hover-soft" hover-stay-time="70" bindtap="toggleRndFilters">{{rndFiltersOpen ? '收起筛选' : '按预算和口味筛选'}}</view>
+      <view wx:if="{{rndFiltersOpen}}" class="rnd-filters">
+        <view class="rnd-label">预算</view>
+        <view class="rnd-pills">
+          <view class="quick-chip {{rndPrefs.budgetCap === 0 ? 'on' : ''}}" data-cap="0" bindtap="setRndBudget">不限</view>
+          <view class="quick-chip {{rndPrefs.budgetCap === 1000 ? 'on' : ''}}" data-cap="1000" bindtap="setRndBudget">≤10元</view>
+          <view class="quick-chip {{rndPrefs.budgetCap === 1500 ? 'on' : ''}}" data-cap="1500" bindtap="setRndBudget">≤15元</view>
+          <view class="quick-chip {{rndPrefs.budgetCap === 2000 ? 'on' : ''}}" data-cap="2000" bindtap="setRndBudget">≤20元</view>
+          <view class="quick-chip {{rndPrefs.budgetCap === 2500 ? 'on' : ''}}" data-cap="2500" bindtap="setRndBudget">≤25元</view>
+        </view>
+        <view class="rnd-pills">
+          <view class="quick-chip {{rndPrefs.avoidSpicy ? 'on' : ''}}" data-key="avoidSpicy" bindtap="toggleRndFlag">不吃辣</view>
+          <view class="quick-chip {{rndPrefs.avoidSoupNoodle ? 'on' : ''}}" data-key="avoidSoupNoodle" bindtap="toggleRndFlag">不要汤粉面</view>
+          <view class="quick-chip {{rndPrefs.avoidBlacklist ? 'on' : ''}}" data-key="avoidBlacklist" bindtap="toggleRndFlag">避开踩雷</view>
+          <view class="quick-chip {{rndPrefs.excludeRecent ? 'on' : ''}}" data-key="excludeRecent" bindtap="toggleRndFlag">排除近3天吃过</view>
+        </view>
+      </view>
+      <view wx:if="{{rndEmpty}}" class="rnd-empty">
+        <view>按当前条件没有能抽到的菜</view>
+        <view class="quick-chip on" hover-class="press-hover" hover-stay-time="70" bindtap="relaxRnd">放宽条件</view>
+      </view>
+      <view class="dice-halls">
+        <view class="dice-hall all" hover-class="press-hover" hover-stay-time="70" data-id="0" bindtap="pickRandomHall">🎲 都可以</view>
+        <view class="dice-hall" wx:for="{{halls}}" wx:key="id"
+          hover-class="press-hover" hover-stay-time="70"
+          data-id="{{item.id}}" bindtap="pickRandomHall">{{item.name}}</view>
+      </view>
+    </block>
 
-      <!-- 第三步：结果 -->
-      <block wx:else>
+    <block wx:elif="{{rnd.step === 'spinning'}}">
+      <view class="dice-spin-emoji">🎲</view>
+      <view class="dice-spin-name">{{rnd.flashName || '……'}}</view>
+      <view class="muted">正在 {{rnd.poolName}} 里挑一道</view>
+    </block>
+
+    <block wx:else>
+      <view class="dice-result">
         <view class="dice-result-badge">就吃这个！</view>
         <view class="dice-result-name">{{rnd.result.name}}</view>
         <view class="dice-result-meta">{{rnd.result.shopName}}<text wx:if="{{rnd.result.where}}"> · {{rnd.result.where}}</text></view>
         <view class="dice-result-price" wx:if="{{rnd.result.priceText}}">{{rnd.result.priceText}}</view>
-        <view class="row" style="margin-top: 32rpx;">
-          <button class="btn btn-ghost grow" bindtap="spinAgain">🎲 换一个</button>
+        <view class="row sheet-actions">
+          <button class="btn btn-ghost grow" hover-class="press-hover" hover-stay-time="70" bindtap="spinAgain">🎲 换一个</button>
           <view class="gap"></view>
-          <button class="btn btn-primary grow" bindtap="goRandomShop">去菜单 ›</button>
+          <button class="btn btn-primary grow" hover-class="press-hover" hover-stay-time="70" bindtap="goRandomShop">去菜单 ›</button>
         </view>
-      </block>
-    </view>
-  </view>
-
-  <!-- 删除确认弹窗 -->
-  <view wx:if="{{pending}}" class="mask" bindtap="cancelDelete">
-    <view class="modal" catchtap="noop">
-      <view class="modal-title">删除“{{pending.name}}”？</view>
-      <view class="muted">店铺及其菜单会从本机移除。</view>
-      <view class="row" style="margin-top: 32rpx; justify-content: flex-end;">
-        <button class="btn btn-ghost btn-sm" bindtap="cancelDelete">取消</button>
-        <view class="gap"></view>
-        <button class="btn btn-sm danger-btn" bindtap="confirmDelete">删除</button>
+        <button class="btn btn-ghost share-btn" open-type="share" hover-class="press-hover" hover-stay-time="70">发给同学一起去</button>
       </view>
+    </block>
+  </bottom-sheet>
+
+  <bottom-sheet show="{{pending ? true : false}}" leaving="{{pendingLeaving}}" no-glass="{{noGlass}}" bind:close="cancelDelete">
+    <view class="modal-title">删除“{{pending.name}}”？</view>
+    <view class="muted">店铺及其菜单会从本机移除。</view>
+    <view class="row sheet-actions end">
+      <button class="btn btn-ghost btn-sm" hover-class="press-hover" hover-stay-time="70" bindtap="cancelDelete">取消</button>
+      <view class="gap"></view>
+      <button class="btn btn-sm danger-btn" hover-class="press-hover" hover-stay-time="70" bindtap="confirmDelete">删除</button>
     </view>
-  </view>
+  </bottom-sheet>
 </view>

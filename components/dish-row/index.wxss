@@ -1,0 +1,301 @@
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dish-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: var(--bg-card, #ffffff);
+  border: 1rpx solid var(--border-subtle, #E6E8EB);
+  border-radius: 32rpx;
+  padding: 20rpx 22rpx;
+  margin-bottom: 16rpx;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dish-card.just-added {
+  animation: addPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dish-card.is-fav { box-shadow: inset 0 0 0 3rpx #C98A2D; }
+.dish-card.is-ban { opacity: 0.78; }
+
+.flash-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: #CDE7D8;
+  pointer-events: none;
+  animation: flashHL 2.4s ease-out both;
+}
+
+@keyframes flashHL {
+  0%, 45% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+.dish-img {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 24rpx;
+}
+
+.dish-ph {
+  background: linear-gradient(135deg, #E4EEE7 0%, #F8EBDD 100%);
+}
+
+.dish-ph-txt {
+  font-size: 22rpx;
+  color: #5A635D;
+  padding: 0 10rpx;
+  text-align: center;
+}
+
+.dish-info {
+  margin-left: 24rpx;
+  min-width: 0;
+}
+
+.dish-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text-primary, #202720);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.dish-desc {
+  font-size: 22rpx;
+  color: var(--text-secondary, #66706A);
+  margin-top: 4rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.dish-price {
+  margin-top: 4rpx;
+  color: #176342;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+}
+
+.price-yen {
+  font-size: 22rpx;
+  font-weight: 600;
+  margin-right: 2rpx;
+}
+
+.price-int {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.price-dec, .price-suffix {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.dish-tag {
+  display: inline-block;
+  margin-left: 10rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+.dish-tag.fav { background: #F6EBD3; color: #8A5A12; }
+.dish-tag.ban { background: #F6EEEE; color: #A15A52; }
+
+.dish-acts {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+
+.vote-bar.sm {
+  display: inline-flex;
+  align-items: center;
+  background: #F4F6F5;
+  border-radius: 999rpx;
+}
+
+.vote-bar.sm .vote-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  font-size: 22rpx;
+  color: #66706A;
+  border-radius: 999rpx;
+  padding: 0 18rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 看起来 60rpx 高，点按范围上下各多出 12rpx */
+.hit {
+  position: relative;
+  min-width: 80rpx;
+  min-height: 60rpx;
+  box-sizing: border-box;
+}
+.hit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12rpx;
+  bottom: -12rpx;
+}
+
+.vote-bar.sm .vote-seg.up {
+  color: #176342;
+  background: #E8F3EC;
+  font-weight: 700;
+}
+
+.vote-bar.sm .vote-seg.down {
+  color: #A15A52;
+  background: #F6EEEE;
+  font-weight: 700;
+}
+
+.vote-bar.sm .vote-ico {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
+}
+
+.vote-bar.sm .vote-sep {
+  width: 2rpx;
+  height: 20rpx;
+  background: #e2e8e4;
+  flex-shrink: 0;
+}
+
+.more-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: #F4F6F5;
+  color: #5A635D;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dish-incart {
+  margin-left: 14rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--accent, #31845D);
+  font-variant-numeric: tabular-nums;
+}
+
+.dish-info .dish-note {
+  margin: 10rpx 0 0;
+  padding: 8rpx 12rpx;
+  border-radius: 12rpx;
+  background: #F7F1E4;
+  color: #8C5A00;
+  font-size: 22rpx;
+}
+
+/* 类名写两遍：基础库的 wx-button[size=mini] 比单个类优先，会改掉 display、字号和内边距 */
+.add-btn.add-btn {
+  width: 80rpx;
+  height: 80rpx;
+  min-height: 80rpx;
+  border-radius: 50%;
+  background: var(--accent, #31845D);
+  color: #ffffff;
+  font-size: 42rpx;
+  line-height: 1;
+  padding: 0;
+  margin: 0 0 0 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.add-btn.just-added {
+  animation: addPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.add-btn::after { border: none; }
+
+@keyframes addPop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-card,
+  .dish-card.just-added,
+  .add-btn,
+  .add-btn.just-added,
+  .flash-mask {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 选择器带上 .dish-card 前缀：店铺页样式里有同名 rpx 规则，靠优先级而不是加载顺序取胜 */
+@media (min-width: 600px) {
+  .dish-card.dish-card { border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .dish-card .dish-img { width: 76px; height: 76px; border-radius: 12px; }
+  .dish-card .dish-ph-txt { font-size: 12px; padding: 0 5px; }
+  .dish-card .dish-info { margin-left: 12px; }
+  .dish-card .dish-name { font-size: 15px; line-height: 1.4; }
+  .dish-card .dish-desc { font-size: 12px; margin-top: 2px; }
+  .dish-card .dish-price { font-size: 12px; margin-top: 4px; }
+  .dish-card .price-yen,
+  .dish-card .price-dec,
+  .dish-card .price-suffix { font-size: 12px; }
+  .dish-card .price-yen { margin-right: 1px; }
+  .dish-card .price-int { font-size: 17px; }
+  .dish-card .dish-tag { font-size: 11px; margin-left: 5px; padding: 1px 6px; border-radius: 5px; }
+  .dish-card .hit { min-width: 40px; min-height: 30px; }
+  .dish-card .hit::after { top: -6px; bottom: -6px; }
+  .dish-card .dish-acts { gap: 6px; margin-top: 6px; }
+  .dish-card .vote-bar.sm .vote-seg { font-size: 12px; padding: 0 10px; gap: 4px; }
+  .dish-card .vote-bar.sm .vote-ico { width: 14px; height: 14px; }
+  .dish-card .vote-bar.sm .vote-sep { height: 12px; }
+  .dish-card .more-btn { font-size: 15px; }
+  .dish-card .dish-incart { font-size: 12px; margin-left: 8px; }
+  .dish-card .dish-info .dish-note { font-size: 12px; margin: 6px 0 0; padding: 4px 8px; border-radius: 8px; }
+  .dish-card .add-btn {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    margin-left: 8px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 360px) {
+  .dish-img { width: 128rpx; height: 128rpx; }
+  .dish-name { font-size: 28rpx; }
+}

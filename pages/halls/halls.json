@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "华农食堂",
   "navigationStyle": "default",
-  "usingComponents": {}
+  "usingComponents": {
+    "shop-card": "/components/shop-card/index",
+    "bottom-sheet": "/components/bottom-sheet/index"
+  }
 }

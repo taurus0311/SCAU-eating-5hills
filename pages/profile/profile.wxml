@@ -2,10 +2,28 @@
   <view class="card">
     <view class="row">
       <view class="avatar">🌿</view>
-      <view class="grow" style="margin-left: 24rpx;">
+      <view class="grow who">
         <view class="email">华农食堂</view>
-        <view class="tag" style="margin-top: 14rpx;">数据保存在本机 · 离线可用</view>
+        <view class="tag who-tag">数据保存在本机 · 离线可用</view>
       </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">常吃收藏 / 踩雷避坑</view>
+    <view wx:if="{{!favItems.length && !banItems.length}}" class="empty-card">
+      <view class="empty-emoji">⭐</view>
+      <view class="empty-title">还没有收藏或踩雷</view>
+      <view class="empty-sub">店铺页顶部可以收藏或踩雷整家店；单道菜点「⋯」就能标记，都会汇总到这里。</view>
+      <button class="btn btn-primary empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="goHalls">去逛逛食堂</button>
+    </view>
+    <view class="mark-item" wx:for="{{favItems}}" wx:key="key" data-shop-id="{{item.shopId}}" data-dish-id="{{item.dishId}}" bindtap="openMark">
+      <view class="mark-name">❤ {{item.title}}</view>
+      <view class="muted">{{item.sub || '店铺'}}{{item.note ? ' · ' + item.note : ''}}</view>
+    </view>
+    <view class="mark-item" wx:for="{{banItems}}" wx:key="key" data-shop-id="{{item.shopId}}" data-dish-id="{{item.dishId}}" bindtap="openMark">
+      <view class="mark-name ban">踩雷 {{item.title}}</view>
+      <view class="muted">{{item.sub || '店铺'}}{{item.note ? ' · ' + item.note : ''}}</view>
     </view>
   </view>
 
@@ -13,27 +31,35 @@
     <view class="section-title">菜单数据</view>
     <view class="row"><view class="grow muted">店铺</view><view>{{shopCount}} 家</view></view>
     <view class="row"><view class="grow muted">菜品</view><view>{{dishCount}} 道</view></view>
+    <view class="row"><view class="grow muted">菜单版本</view><view>v{{menuVersion}} · {{menuSourceText}}</view></view>
+    <button class="btn btn-ghost export-btn" hover-class="press-hover" hover-stay-time="70" bindtap="checkMenuUpdate">{{checkingMenu ? '正在检查…' : '检查更新'}}</button>
   </view>
 
   <view class="card about">
     <view class="section-title">关于</view>
-    <view class="row"><view class="grow muted">版本</view><view>v{{version}}</view></view>
+    <view class="row" bindtap="tapVersion"><view class="grow muted">版本</view><view>v{{version}}</view></view>
     <view class="row"><view class="grow muted">本机保存</view><view>菜单 / 想吃清单 / 图片</view></view>
-    <view class="muted" style="margin-top: 16rpx;">
+    <view class="muted about-text">
       去食堂前先逛逛各食堂菜单，把想吃的存进清单，到了食堂照着吃。
     </view>
     <view class="author-vote" wx:if="{{authorLikes}}">
       <view class="author-title">给作者点个赞</view>
       <view class="author-btns">
-        <view class="author-btn {{authorLikes.my === 1 ? 'on up' : ''}}" data-v="1" bindtap="tapAuthorVote">
+        <view class="author-btn {{authorLikes.my === 1 ? 'on up' : ''}}" hover-class="press-hover" hover-stay-time="70" data-v="1" bindtap="tapAuthorVote">
           <image class="author-ico" src="{{authorLikes.my === 1 ? voteIcons.upOn : voteIcons.up}}" mode="aspectFit"/>
           <text>{{authorLikes.up || 0}}</text>
         </view>
-        <view class="author-btn {{authorLikes.my === -1 ? 'on down' : ''}}" data-v="-1" bindtap="tapAuthorVote">
+        <view class="author-btn {{authorLikes.my === -1 ? 'on down' : ''}}" hover-class="press-hover" hover-stay-time="70" data-v="-1" bindtap="tapAuthorVote">
           <image class="author-ico" src="{{authorLikes.my === -1 ? voteIcons.downOn : voteIcons.down}}" mode="aspectFit"/>
           <text>{{authorLikes.down || 0}}</text>
         </view>
       </view>
     </view>
+  </view>
+
+  <view wx:if="{{showTools}}" class="card">
+    <view class="section-title">维护工具</view>
+    <button class="btn btn-ghost export-btn" hover-class="press-hover" hover-stay-time="70" bindtap="exportSeed">生成菜单数据包</button>
+    <view class="muted export-hint">复制后可粘贴替换 data/seed.js，用于发布新菜单。</view>
   </view>
 </view>

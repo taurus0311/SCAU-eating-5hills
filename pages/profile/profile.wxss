@@ -2,6 +2,10 @@
   padding: 24rpx 24rpx calc(140rpx + env(safe-area-inset-bottom));
 }
 
+.page .card + .card {
+  margin-top: 24rpx;
+}
+
 .avatar {
   width: 96rpx;
   height: 96rpx;
@@ -31,6 +35,30 @@
 
 .about .row {
   margin-bottom: 8rpx;
+}
+
+.export-btn {
+  margin-top: 24rpx;
+}
+
+.export-hint {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+}
+
+.mark-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #EEF1EE;
+}
+
+.mark-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #176342;
+}
+
+.mark-name.ban {
+  color: #A8402F;
 }
 
 .gap {
@@ -71,28 +99,79 @@
   font-size: 30rpx;
   font-weight: 700;
   color: #6b7570;
-  transition: color 0.2s, background 0.2s;
-}
-.author-btn:active {
-  transform: scale(0.94);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .author-btn.up.on {
   color: #176342;
   background: linear-gradient(135deg, #e0f2e8, #c9e7d7);
-  animation: votePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: votePop 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .author-btn.down.on {
   color: #a8402f;
   background: linear-gradient(135deg, #fae8e4, #f3d3cd);
-  animation: votePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: votePop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.author-btn.up.on .author-ico,
+.author-btn.down.on .author-ico {
+  animation: votePop 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes votePop {
-  0% { transform: scale(0.8); }
-  60% { transform: scale(1.12); }
+  0% { transform: scale(0.86); }
+  62% { transform: scale(1.1); }
   100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .author-btn,
+  .author-btn.up.on,
+  .author-btn.down.on,
+  .author-btn.up.on .author-ico,
+  .author-btn.down.on .author-ico {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 .author-ico {
   width: 44rpx;
   height: 44rpx;
   flex-shrink: 0;
+}
+
+.who { margin-left: 24rpx; }
+.who-tag { margin-top: 14rpx; }
+.about-text { margin-top: 16rpx; }
+
+@media (min-width: 600px) {
+  .who { margin-left: 14px; }
+  .who-tag { margin-top: 6px; }
+  .about-text { margin-top: 10px; }
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 16px 20px calc(100px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+  .page .card + .card {
+    margin-top: 12px;
+  }
+  .avatar { width: 48px; height: 48px; font-size: 22px; border-radius: 14px; }
+  .email { font-size: 17px; }
+  .section-title { font-size: 16px; margin-bottom: 8px; }
+  .about .row { margin-bottom: 4px; }
+  .export-btn { margin-top: 12px; }
+  .export-hint { font-size: 12px; margin-top: 6px; }
+  .mark-item { padding: 9px 0; }
+  .mark-name { font-size: 15px; }
+  .gap { width: 12px; }
+  .gap-v { height: 12px; }
+  .author-vote { margin-top: 16px; padding-top: 16px; }
+  .author-title { font-size: 15px; }
+  .author-btns { gap: 12px; margin-top: 12px; }
+  .author-btn { font-size: 15px; padding: 10px 0; gap: 6px; }
+  .author-ico { width: 22px; height: 22px; }
+}
+
+@media (max-width: 360px) {
+  .page { padding-left: 16rpx; padding-right: 16rpx; }
+  .author-btns { gap: 12rpx; }
 }

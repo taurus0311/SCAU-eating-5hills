@@ -1,0 +1,113 @@
+var startY = 0
+var lastY = 0
+var startT = 0
+var dragging = false
+var locked = false
+var MIN_DISMISS_DY = 32
+var MIN_DISMISS_V = 0.55
+var MIN_DISMISS_DIST = 88
+
+function now() {
+  return getDate().getTime()
+}
+
+function panelOf(ins) {
+  return ins.selectComponent('.sheet-panel')
+}
+
+function maskOf(ins) {
+  return ins.selectComponent('.sheet-mask')
+}
+
+function clearTransition(ins) {
+  var panel = panelOf(ins)
+  var mask = maskOf(ins)
+  if (panel) panel.setStyle({ transition: 'none' })
+  if (mask) mask.setStyle({ transition: 'none' })
+}
+
+function snapBack(ins) {
+  var panel = panelOf(ins)
+  var mask = maskOf(ins)
+  if (panel) panel.setStyle({ transform: 'translateY(0px)', transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)' })
+  if (mask) mask.setStyle({ opacity: '1', transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1)' })
+  ins.callMethod('onWxsSnapBack')
+}
+
+function resetDrag() {
+  dragging = false
+  locked = false
+}
+
+function touchstart(e, ins) {
+  var t = e.touches[0]
+  if (!t) return
+  var ds = e.instance.getDataset()
+  var atTop = ds.atTop
+  if (atTop === undefined || atTop === null || atTop === '') {
+    var scrollTop = ds.scrollTop ? ds.scrollTop * 1 : 0
+    locked = scrollTop > 2
+  } else {
+    locked = !(atTop === true || atTop === 'true' || atTop === 1 || atTop === '1')
+  }
+  startY = t.clientY
+  lastY = startY
+  startT = now()
+  dragging = !locked
+  clearTransition(ins)
+}
+
+function touchmove(e, ins) {
+  if (!dragging) return
+  var t = e.touches[0]
+  if (!t) return
+  var y = t.clientY
+  var dy = y - startY
+  if (dy < 0) dy = 0
+  lastY = y
+  var panel = panelOf(ins)
+  var mask = maskOf(ins)
+  if (panel) panel.setStyle({ transform: 'translateY(' + dy + 'px)', transition: 'none' })
+  if (mask) {
+    var opacity = 1 - dy / 420
+    if (opacity < 0.18) opacity = 0.18
+    mask.setStyle({ opacity: opacity + '', transition: 'none' })
+  }
+}
+
+function touchend(e, ins) {
+  if (!dragging) {
+    resetDrag()
+    return
+  }
+  dragging = false
+  var dy = lastY - startY
+  if (dy < 0) dy = 0
+  var dt = now() - startT
+  var v = dt > 0 ? dy / dt : 0
+  /* 快速轻点或微抖也会算出较高速度，必须同时超过最小下滑距离才关闭 */
+  if (dy > MIN_DISMISS_DIST || (dy > MIN_DISMISS_DY && v > MIN_DISMISS_V)) {
+    ins.callMethod('onWxsDismiss')
+    resetDrag()
+    return
+  }
+  snapBack(ins)
+  resetDrag()
+}
+
+function touchcancel(e, ins) {
+  if (dragging) snapBack(ins)
+  resetDrag()
+}
+
+function clearSnap(seq, oldSeq, ins) {
+  clearTransition(ins)
+}
+
+module.exports = {
+  touchstart: touchstart,
+  touchmove: touchmove,
+  touchend: touchend,
+  touchcancel: touchcancel,
+  clearSnap: clearSnap
+}

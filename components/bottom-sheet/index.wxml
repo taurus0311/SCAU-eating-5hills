@@ -1,0 +1,21 @@
+<wxs module="sheet" src="./sheet.wxs"></wxs>
+<view wx:if="{{show}}" class="sheet-root {{leaving ? 'leaving' : ''}} {{aboveTab ? 'above-tab' : ''}} {{noGlass ? 'no-glass' : ''}}">
+  <view class="sheet-mask" bindtap="onMaskTap" catchtouchmove="noop"></view>
+  <view
+    class="sheet-panel"
+    style="{{keyboardHeight ? 'margin-bottom:' + keyboardHeight + 'px;' : ''}}"
+    data-at-top="{{atTop}}"
+    snap="{{snapSeq}}"
+    change:snap="{{sheet.clearSnap}}"
+    catchtouchstart="{{sheet.touchstart}}"
+    catchtouchmove="{{sheet.touchmove}}"
+    catchtouchend="{{sheet.touchend}}"
+    catchtouchcancel="{{sheet.touchcancel}}"
+    catchtap="noop"
+  >
+    <view class="sheet-grabber"></view>
+    <scroll-view class="sheet-body" style="{{keyboardHeight ? 'max-height: calc(70vh - ' + keyboardHeight + 'px);' : ''}}" scroll-y enhanced show-scrollbar="{{false}}" bindscroll="onInnerScroll">
+      <slot></slot>
+    </scroll-view>
+  </view>
+</view>

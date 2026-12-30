@@ -1,0 +1,128 @@
+var OPEN_X = -168
+var EASE = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
+var startX = 0
+var startY = 0
+var lastX = 0
+var baseX = 0
+var axis = ''
+var locked = false
+var openRow = null
+var openKey = ''
+
+function clampX(x) {
+  if (x > 0) return 0
+  if (x < OPEN_X) return OPEN_X
+  return x
+}
+
+function keyOf(instance) {
+  if (!instance || !instance.getDataset) return ''
+  var ds = instance.getDataset()
+  return (ds && ds.key) ? (ds.key + '') : ''
+}
+
+function hasKey(keys, key) {
+  if (!keys || !key) return false
+  for (var i = 0; i < keys.length; i++) {
+    if ((keys[i] + '') === key) return true
+  }
+  return false
+}
+
+function closeOpenRow(except) {
+  if (!openRow || openRow === except) return
+  openRow.getState().open = false
+  openRow.setStyle({ transform: 'translateX(0px)', transition: EASE })
+  openRow = null
+  openKey = ''
+}
+
+function settle(instance, open) {
+  instance.getState().open = open
+  instance.setStyle({ transform: 'translateX(' + (open ? OPEN_X : 0) + 'px)', transition: EASE })
+  if (open) {
+    closeOpenRow(instance)
+    openRow = instance
+    openKey = keyOf(instance)
+  } else if (openRow === instance) {
+    openRow = null
+    openKey = ''
+  }
+}
+
+function touchstart(e, ins) {
+  var t = e.touches[0]
+  if (!t) return
+  var ds = e.instance.getDataset()
+  var ww = ds.ww ? ds.ww * 1 : 375
+  startX = t.clientX
+  startY = t.clientY
+  lastX = startX
+  baseX = e.instance.getState().open ? OPEN_X : 0
+  axis = ''
+  locked = false
+  if (startX <= 24 || startX >= ww - 24) {
+    locked = true
+    axis = 'edge'
+  }
+}
+
+function touchmove(e, ins) {
+  var t = e.touches[0]
+  if (!t) return
+  var dx = t.clientX - startX
+  var dy = t.clientY - startY
+  if (!axis) {
+    if (dx * dx + dy * dy < 36) return
+    axis = (dx * dx > dy * dy) ? 'x' : 'y'
+    locked = axis === 'y'
+  }
+  if (locked || axis !== 'x') return
+  lastX = t.clientX
+  /* 用 e.instance 取被滑的这一行；ins 是整个页面，selectComponent 只会拿到第一行 */
+  e.instance.setStyle({ transform: 'translateX(' + clampX(baseX + dx) + 'px)', transition: 'none' })
+}
+
+function touchend(e, ins) {
+  if (axis !== 'x') {
+    axis = ''
+    return
+  }
+  var x = clampX(baseX + lastX - startX)
+  /* 从哪一侧出发，就只需滑过三分之一 */
+  var open = baseX ? x < OPEN_X + 56 : x < -56
+  settle(e.instance, open)
+  axis = ''
+}
+
+function touchcancel(e, ins) {
+  if (axis === 'x') settle(e.instance, !!baseX)
+  axis = ''
+  locked = false
+}
+
+/* 外层常驻节点同步 swipeState：行被删掉时只丢弃引用，绝不碰已卸载节点 */
+function syncState(newVal, oldVal, ins, instance) {
+  var keys = (newVal && newVal.keys) ? newVal.keys : []
+  var seq = newVal ? newVal.seq : 0
+  var oldSeq = oldVal ? oldVal.seq : seq
+  if (openKey && !hasKey(keys, openKey)) {
+    openRow = null
+    openKey = ''
+    return
+  }
+  if (openRow && seq !== oldSeq) {
+    openRow.getState().open = false
+    openRow.setStyle({ transform: 'translateX(0px)', transition: EASE })
+    openRow = null
+    openKey = ''
+  }
+}
+
+module.exports = {
+  touchstart: touchstart,
+  touchmove: touchmove,
+  touchend: touchend,
+  touchcancel: touchcancel,
+  syncState: syncState
+}

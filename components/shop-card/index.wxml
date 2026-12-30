@@ -1,0 +1,33 @@
+<view
+  class="shop-card"
+  hover-class="press-hover"
+  hover-stay-time="70"
+  bindtap="onOpen"
+>
+  <view class="thumb-wrap">
+    <view class="thumb-skel {{loaded || !shop.image ? 'hide' : ''}}"></view>
+    <image
+      wx:if="{{shop.image && !imgFailed}}"
+      class="menu-img thumb {{loaded ? 'in' : ''}}"
+      src="{{shop.image}}"
+      mode="aspectFill"
+      lazy-load
+      bindload="onLoad"
+      binderror="onError"
+    />
+    <view wx:else class="menu-img thumb shop-ph">
+      <text class="shop-ph-txt">{{firstChar}}</text>
+    </view>
+  </view>
+  <view class="grow info">
+    <view class="shop-name">
+      {{shop.name}}
+      <text wx:if="{{showFloor}}" class="floor-badge">{{shop.floor}}楼</text>
+    </view>
+    <view class="shop-desc">{{shop.description || '欢迎选购 · ' + (shop.dishCount || 0) + ' 款菜品'}}</view>
+    <view class="shop-meta">
+      <text wx:if="{{votes}}" class="vote-info">👍 {{votes.up}} · 👎 {{votes.down}} · </text>{{variant === 'hall' ? (shop.dishCount || 0) + ' 道符合 · 查看结果 ›' : (shop.dishCount || 0) + ' 款菜品 · 进入菜单 ›'}}
+    </view>
+  </view>
+  <view wx:if="{{shop.custom}}" class="link muted-link del hit" hover-class="press-hover-soft" hover-stay-time="70" catchtap="onDelete">删除</view>
+</view>

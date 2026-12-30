@@ -1,5 +1,5 @@
-<view class="stats-page">
-  <!-- 头部栏 -->
+<page-meta page-style="{{showBudget ? 'overflow: hidden;' : ''}}"></page-meta>
+<view class="stats-page {{statsBento ? 'stats-bento' : ''}} {{layoutBp ? 'bp-' + layoutBp : ''}} {{noGlass ? 'no-glass' : ''}}">
   <view class="header">
     <view class="logo-box">📊</view>
     <view class="grow">
@@ -8,66 +8,197 @@
     </view>
   </view>
 
-  <!-- 月份切换 + 汇总 -->
-  <view class="month-card">
-    <view class="month-row">
-      <view class="month-arrow {{canNext ? '' : 'off'}}" bindtap="prevMonth">‹</view>
-      <view class="month-text">{{monthText}}</view>
-      <view class="month-arrow {{canNext ? '' : 'off'}}" bindtap="nextMonth">›</view>
-    </view>
-    <view class="summary">
-      <view class="sum-cell">
-        <view class="sum-num">{{summary.times}}</view>
-        <view class="sum-label">次记录</view>
-      </view>
-      <view class="sum-cell">
-        <view class="sum-num">{{summary.costText}}</view>
-        <view class="sum-label">本月花费</view>
-      </view>
-      <view class="sum-cell">
-        <view class="sum-num">{{summary.avgText}}</view>
-        <view class="sum-label">平均评分</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 按日分组的记录 -->
   <scroll-view class="list" scroll-y enhanced show-scrollbar="{{false}}">
-    <view class="day-group" wx:for="{{days}}" wx:key="dateText" wx:for-item="day">
-      <view class="day-head">
-        <view class="day-date">{{day.dateText}} <text class="muted">{{day.weekText}}</text></view>
-        <view class="day-cost muted">共 {{day.costText}}</view>
+    <view class="range-tabs">
+      <view class="range-tab {{range === 'week' ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-range="week" bindtap="setRange">本周</view>
+      <view class="range-tab {{range === 'month' ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-range="month" bindtap="setRange">本月</view>
+      <view class="range-tab {{range === 'all' ? 'on' : ''}}" hover-class="press-hover" hover-stay-time="70" data-range="all" bindtap="setRange">全部</view>
+    </view>
+
+    <view class="period-row" wx:if="{{range === 'month'}}">
+      <view class="month-arrow" hover-class="press-hover-soft" hover-stay-time="70" bindtap="prevMonth">‹</view>
+      <view class="month-text">{{periodLabel}}</view>
+      <view class="month-arrow {{canNextMonth ? '' : 'off'}}" hover-class="press-hover-soft" hover-stay-time="70" bindtap="nextMonth">›</view>
+    </view>
+    <view class="period-label" wx:else>{{periodLabel}}</view>
+
+    <block wx:if="{{!empty}}">
+      <view class="kpi-grid">
+        <view class="kpi-card">
+          <view class="kpi-label">总花费</view>
+          <view class="kpi-num">{{kpiSpendText}}</view>
+        </view>
+        <view class="kpi-card">
+          <view class="kpi-label">用餐次数</view>
+          <view class="kpi-num">{{kpiTimes}}</view>
+        </view>
+        <view class="kpi-card">
+          <view class="kpi-label">餐均花费</view>
+          <view class="kpi-num">{{kpiAvgText}}</view>
+        </view>
+        <view class="kpi-card">
+          <view class="kpi-label">日均花费</view>
+          <view class="kpi-num">{{kpiDailyText}}</view>
+        </view>
       </view>
-      <view class="log-card" wx:for="{{day.items}}" wx:key="id" wx:for-item="item">
-        <view class="grow">
-          <view class="log-name">{{item.name}}<text class="muted">{{item.noteText}}</text></view>
-          <view class="log-place muted">{{item.place || '未记录地点'}}</view>
-          <view class="star-row">
-            <text
-              wx:for="{{item.stars}}"
-              wx:key="index"
-              wx:for-item="on"
-              wx:for-index="si"
-              class="star {{on ? 'on' : ''}}"
-              data-id="{{item.id}}"
-              data-star="{{si + 1}}"
-              catchtap="tapStar">★</text>
-            <text class="star-hint muted">点星评分</text>
+    </block>
+
+    <view class="bento-mid {{range === 'all' || empty ? 'solo' : ''}}">
+    <view class="budget-card" wx:if="{{range !== 'all'}}">
+      <view class="panel-title">{{range === 'week' ? '本周餐费预算' : '本月餐费预算'}}</view>
+      <view wx:if="{{budget.enabled}}">
+        <view class="budget-meta">已花 {{budget.spentText}} / {{budget.capText}} · 剩余 {{budget.remainText}}</view>
+        <view class="budget-track">
+          <view class="budget-fill {{budget.state}}" style="width: {{budget.pct}}%;"></view>
+        </view>
+        <view class="budget-daily">日均可用 {{budget.dailyText}} · 还剩 {{budget.remainDays}} 天</view>
+      </view>
+      <view class="budget-edit">
+        <view class="budget-btn" hover-class="press-hover" hover-stay-time="70" bindtap="openBudget">{{budget.enabled ? '调整预算' : '设置预算'}}</view>
+        <view wx:if="{{budget.enabled}}" class="budget-btn ghost" hover-class="press-hover" hover-stay-time="70" bindtap="clearBudget">清除</view>
+      </view>
+    </view>
+
+    <block wx:if="{{!empty}}">
+      <view class="panel trend-panel">
+        <view class="panel-title">花费趋势</view>
+        <scroll-view class="trend-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="bars">
+            <view class="bar-col {{item.active ? 'active' : ''}}" wx:for="{{trend}}" wx:key="key" data-key="{{item.key}}" bindtap="tapTrendBar">
+              <view class="bar-val">{{item.showValue ? item.valueText : ''}}</view>
+              <view class="bar-track">
+                <view class="bar-fill {{item.peak ? 'peak' : ''}} {{chartPlay ? 'play' : ''}}" style="transform: scaleY({{item.pct / 100}}); animation-delay: {{index * 24}}ms;"></view>
+              </view>
+              <view class="bar-label {{item.showLabel ? '' : 'minor'}}">{{item.label}}</view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </block>
+    </view>
+
+    <block wx:if="{{!empty}}">
+      <view class="insight-card">
+        <view class="insight-row">
+          <text class="insight-k">最常去</text>
+          <text class="insight-v">{{kpis.topHall}}</text>
+        </view>
+        <view class="insight-row">
+          <text class="insight-k">最爱店铺</text>
+          <text class="insight-v">{{kpis.topShop}}</text>
+        </view>
+        <view class="insight-row">
+          <text class="insight-k">平均评分</text>
+          <text class="insight-v">{{kpis.ratingText}}</text>
+        </view>
+        <view wx:if="{{kpis.hint}}" class="insight-hint">{{kpis.hint}}</view>
+      </view>
+
+      <view class="bento-bottom {{halls.length ? '' : 'solo'}}">
+      <view class="panel" wx:if="{{halls.length}}">
+        <view class="panel-title">食堂分布</view>
+        <view class="dist-row" wx:for="{{halls}}" wx:key="name">
+          <view class="dist-head">
+            <view class="dist-name">
+              <view class="dist-dot" style="background: {{item.color}};"></view>
+              <text>{{item.name}}</text>
+            </view>
+            <view class="dist-meta">{{item.spendText}} · {{item.count}} 次 · {{item.pct}}%</view>
+          </view>
+          <view class="dist-track">
+            <view class="dist-fill {{chartPlay ? 'play' : ''}}" style="transform: scaleX({{item.pct / 100}}); background: {{item.color}}; animation-delay: {{index * 24}}ms;"></view>
           </view>
         </view>
-        <view class="log-right">
-          <view class="log-price">{{item.priceText}}</view>
-          <view class="log-del" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="removeLog">删除</view>
+      </view>
+
+      <view class="bento-ranks">
+      <view class="panel" wx:if="{{dishes.length}}">
+        <view class="panel-title">常吃菜品</view>
+        <view class="rank-row" wx:for="{{dishes}}" wx:key="rank">
+          <view class="rank-no {{item.top ? 'top' : ''}}">{{item.rank}}</view>
+          <view class="grow">
+            <view class="rank-name">{{item.name}}</view>
+            <view class="rank-bar">
+              <view class="rank-fill" style="width: {{item.pct}}%;"></view>
+            </view>
+          </view>
+          <view class="rank-side">
+            <view class="rank-count">{{item.count}} 次</view>
+            <view class="rank-spend">{{item.spendText}}</view>
+          </view>
         </view>
       </view>
-    </view>
 
-    <view wx:if="{{empty}}" class="empty-card">
+      <view class="panel" wx:if="{{shops.length}}">
+        <view class="panel-title">常去店铺</view>
+        <view class="rank-row" wx:for="{{shops}}" wx:key="rank">
+          <view class="rank-no {{item.top ? 'top' : ''}}">{{item.rank}}</view>
+          <view class="grow">
+            <view class="rank-name">{{item.name}}</view>
+            <view class="rank-bar">
+              <view class="rank-fill shop" style="width: {{item.pct}}%;"></view>
+            </view>
+          </view>
+          <view class="rank-side">
+            <view class="rank-count">{{item.count}} 次</view>
+            <view class="rank-spend">{{item.spendText}}</view>
+          </view>
+        </view>
+      </view>
+      </view>
+      </view>
+
+      <view class="panel-title records-title">用餐记录</view>
+      <view class="day-group" wx:for="{{days}}" wx:key="date" wx:for-item="day">
+        <view class="day-head">
+          <view class="day-date">{{day.dateText}} <text class="muted">{{day.weekText}}</text></view>
+          <view class="day-cost muted">共 {{day.costText}}</view>
+        </view>
+        <view class="log-card" wx:for="{{day.items}}" wx:key="id" wx:for-item="item">
+          <view class="grow">
+            <view class="log-name">{{item.name}}<text class="muted">{{item.noteText}}</text></view>
+            <view class="log-place muted">{{item.place || '未记录地点'}}</view>
+            <view class="star-row">
+              <text
+                wx:for="{{item.stars}}"
+                wx:key="n"
+                wx:for-item="star"
+                class="star {{star.on ? 'on' : ''}}"
+                hover-class="press-hover"
+                hover-stay-time="70"
+                data-id="{{item.id}}"
+                data-star="{{star.n}}"
+                catchtap="tapStar">★</text>
+              <text class="star-hint muted">点星评分</text>
+            </view>
+          </view>
+          <view class="log-right">
+            <view class="log-price">{{item.priceText}}</view>
+            <view class="log-del" hover-class="press-hover-soft" hover-stay-time="70" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="removeLog">删除</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view wx:else class="empty-card">
       <view class="empty-emoji">🍽️</view>
-      <view class="empty-title">这个月还没有记录</view>
-      <view class="empty-sub">在「清单」里把吃过的菜打勾 ✓，就会自动记到这里</view>
+      <view class="empty-title">{{hasAny ? '这段时间还没有记录' : '还没有饮食记录'}}</view>
+      <view class="empty-sub">{{hasAny ? '换个时间范围看看，或继续在清单里打勾。' : '在「清单」里把吃过的菜打勾 ✓，花费、食堂分布和常吃菜都会自动汇总到这里。'}}</view>
+      <button class="btn btn-primary empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="goCart">去清单打勾</button>
+      <button class="btn btn-ghost empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="goHalls">去挑今天吃什么</button>
     </view>
 
     <view class="tail-space"></view>
   </scroll-view>
+
+  <bottom-sheet show="{{showBudget}}" leaving="{{false}}" keyboard-height="{{keyboardHeight}}" no-glass="{{noGlass}}" bind:close="closeBudget">
+    <view class="modal-title">{{range === 'week' ? '本周餐费预算' : '本月餐费预算'}}</view>
+    <view class="muted">预算只保存在本机，用来提醒这周/这月还能花多少。</view>
+    <input class="budget-input" type="digit" value="{{budgetDraft}}" placeholder="输入预算金额，如 600" bindinput="onBudgetInput" adjust-position="{{false}}" cursor-spacing="48" bindkeyboardheightchange="onSheetKeyboard" />
+    <view class="row sheet-actions">
+      <button class="btn btn-ghost grow" bindtap="closeBudget">取消</button>
+      <view class="gap"></view>
+      <button class="btn btn-primary grow" bindtap="saveBudget">保存</button>
+    </view>
+  </bottom-sheet>
 </view>

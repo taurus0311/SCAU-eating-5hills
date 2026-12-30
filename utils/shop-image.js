@@ -1,12 +1,17 @@
 /**
  * 店铺卡片默认图：按店名/描述关键词映射到 15 大类插画。
  * 实拍图优先，本模块只做 fallback。
- * BASE 与 food-image.js 一致：miniprogram/images/food/*.jpg
+ * BASE 与 food-image.js 一致：images/food/*.jpg
  */
 const BASE = '/images/food/';
 
 /* 店名关键词 -> 大类（按优先级顺序匹配） */
 const NAME_RULES = [
+  ['拌面', 'noodle-mix'],
+  ['炒面', 'noodle-mix'],
+  ['炒粉', 'noodle-mix'],
+  ['面包', 'baozi'],
+  ['面点', 'baozi'],
   ['肠粉', 'changfen'],
   ['粥', 'congee'],
   ['汤粉', 'noodle-soup'],
@@ -53,9 +58,6 @@ const NAME_RULES = [
   ['奶茶', 'dessert'],
   ['沙拉', 'salad'],
   ['轻食', 'salad'],
-  ['拌面', 'noodle-mix'],
-  ['炒粉', 'noodle-mix'],
-  ['炒面', 'noodle-mix'],
   ['炒饭', 'rice'],
   ['煲仔饭', 'rice'],
   ['盖浇', 'rice'],

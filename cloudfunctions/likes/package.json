@@ -1,7 +1,7 @@
 {
   "name": "likes",
   "version": "1.0.0",
-  "description": "华农食堂点赞/点踩（一票制）",
+  "description": "华农食堂点赞/点踩（每日一票制）",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~2.6.3"

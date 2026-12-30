@@ -1,0 +1,8 @@
+{
+  "name": "scau-eating-5hills",
+  "private": true,
+  "description": "华农食堂微信小程序：菜单结构与关键逻辑校验",
+  "scripts": {
+    "test": "node scripts/validate.js"
+  }
+}

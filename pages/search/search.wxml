@@ -1,9 +1,7 @@
-<view class="page">
-  <!-- 自定义导航栏：占住状态栏高度 -->
-  <view style="height: {{statusBarHeight}}px"></view>
-
-  <!-- 搜索框：进入页面自动聚焦 -->
-  <view class="search-bar">
+<view class="page {{noGlass ? 'no-glass' : ''}} {{layoutBp ? 'bp-' + layoutBp : ''}}">
+  <view class="search-head" style="padding-top: {{statusBarHeight}}px; padding-right: {{navPadRight}}px;">
+  <view class="search-bar glass-fallback {{scrolled ? 'glass-surface' : ''}}" style="min-height: {{navBarHeight}}px;">
+    <view class="search-back-btn hit-target" hover-class="press-hover-soft" hover-stay-time="70" bindtap="goBack">‹</view>
     <text class="search-ico">🔍</text>
     <input
       class="search-input"
@@ -13,60 +11,147 @@
       value="{{kw}}"
       confirm-type="search"
       bindinput="onSearch"
+      bindconfirm="onConfirm"
     />
-    <view wx:if="{{kw}}" class="search-clear" bindtap="clearSearch">✕</view>
+    <view wx:if="{{kw}}" class="search-clear hit-target" hover-class="press-hover" hover-stay-time="70" aria-role="button" aria-label="清除" bindtap="clearSearch"><text class="search-clear-ico">✕</text></view>
+  </view>
   </view>
 
-  <scroll-view wx:if="{{kw}}" class="search-body" style="top: {{bodyTop}}px" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="loadMoreResults">
+  <view class="h-scroll-fade">
+    <scroll-view class="filter-row glass-fallback {{scrolled ? 'glass-surface' : ''}}" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="quick-chip {{priceBand === 'lt10' ? 'on' : ''}}" data-band="lt10" bindtap="setPriceBand">10元以下</view>
+      <view class="quick-chip {{priceBand === '10to15' ? 'on' : ''}}" data-band="10to15" bindtap="setPriceBand">10–15元</view>
+      <view class="quick-chip {{priceBand === '15to25' ? 'on' : ''}}" data-band="15to25" bindtap="setPriceBand">15–25元</view>
+      <view class="quick-chip {{priceBand === 'gt25' ? 'on' : ''}}" data-band="gt25" bindtap="setPriceBand">25元以上</view>
+      <view class="quick-chip {{tag === 'value' ? 'on' : ''}}" data-tag="value" bindtap="setTag">性价比高</view>
+      <view class="quick-chip {{tag === 'breakfast' ? 'on' : ''}}" data-tag="breakfast" bindtap="setTag">早餐</view>
+      <view class="quick-chip {{tag === 'night' ? 'on' : ''}}" data-tag="night" bindtap="setTag">夜宵烧烤</view>
+      <view class="quick-chip {{tag === 'drink' ? 'on' : ''}}" data-tag="drink" bindtap="setTag">饮品甜品</view>
+    </scroll-view>
+  </view>
 
-    <!-- 第一步：有命中的食堂列表 -->
-    <block wx:if="{{searchStep === 'halls'}}">
+  <scroll-view wx:if="{{kw || filterOn}}" class="search-body" style="top: {{bodyTop}}px" scroll-y enhanced show-scrollbar="{{false}}" bindscroll="onBodyScroll" bindscrolltolower="loadMoreResults">
+    <view wx:if="{{searching}}" class="search-loading">正在查找…</view>
+
+    <block wx:elif="{{searchStep === 'halls'}}">
       <view class="search-count">共 {{total}} 个结果 · 分布在 {{searchHalls.length}} 个食堂，点进去挑</view>
-      <view
-        class="result-card"
+      <view class="result-grid">
+      <shop-card
         wx:for="{{searchHalls}}"
         wx:key="hallId"
-        data-hall-id="{{item.hallId}}"
-        bindtap="tapSearchHall"
-      >
-        <view class="grow">
-          <view class="result-name">{{item.hallName}}</view>
-          <view class="result-meta">{{item.shopCount}} 家店铺有你想吃的</view>
-        </view>
-        <view class="hall-count">{{item.count}} 道 ›</view>
+        shop="{{item}}"
+        variant="hall"
+        bind:open="tapSearchHall"
+      />
       </view>
       <view wx:if="{{!searchHalls.length}}" class="empty-card">
         <view class="empty-emoji">🔍</view>
-        <view class="empty-title">没找到「{{kw}}」，换个说法试试</view>
+        <view class="empty-title">没找到符合条件的菜</view>
+        <view class="empty-sub">换个关键词，或放宽价格和场景筛选再试一次</view>
+        <button class="btn btn-primary empty-btn" hover-class="press-hover" hover-stay-time="70" bindtap="relaxFilters">放宽条件</button>
       </view>
     </block>
 
-    <!-- 第二步：该食堂下命中的菜品 -->
     <block wx:else>
-      <view class="search-back" bindtap="backToSearchHalls">‹ 返回食堂列表</view>
+      <view class="search-back" hover-class="press-hover" hover-stay-time="70" bindtap="backToSearchHalls">‹ 返回食堂列表</view>
       <view class="search-count">{{selHallName}} · 共 {{total}} 个结果</view>
-      <view
-        class="result-card"
-        wx:for="{{results}}"
-        wx:key="key"
-        data-shop-id="{{item.shopId}}"
-        data-shop-name="{{item.shopName}}"
-        data-dish-id="{{item.dishId}}"
-        bindtap="openResult"
-      >
-        <view class="grow">
-          <view class="result-name">{{item.name}}</view>
-          <view class="result-meta">{{item.where}}<text wx:if="{{item.shopName}}"> · {{item.shopName}}</text></view>
+
+      <block wx:if="{{windowed}}">
+        <view class="chunk" data-index="{{chunk.index}}" wx:for="{{chunks}}" wx:key="key" wx:for-item="chunk">
+          <block wx:if="{{chunk.visible}}">
+            <view class="result-grid">
+            <view
+              class="result-card {{item.mark === 'fav' ? 'is-fav' : ''}} {{item.mark === 'ban' ? 'is-ban' : ''}}"
+              wx:for="{{chunk.items}}"
+              wx:key="key"
+              hover-class="press-hover"
+              hover-stay-time="70"
+              data-shop-id="{{item.shopId}}"
+              data-shop-name="{{item.shopName}}"
+              data-dish-id="{{item.dishId}}"
+              bindtap="openResult"
+            >
+              <view class="grow">
+                <view class="result-name">
+                  <text wx:for="{{item.nameSegs}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'hit-kw' : ''}}">{{seg.text}}</text>
+                  <text wx:if="{{item.mark === 'fav'}}" class="mark-tag fav">收藏</text>
+                  <text wx:if="{{item.mark === 'ban'}}" class="mark-tag ban">踩雷</text>
+                </view>
+                <view class="result-meta">{{item.where}}<text wx:if="{{item.shopName}}"> · </text><text wx:for="{{item.shopSegs}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'hit-kw' : ''}}">{{seg.text}}</text></view>
+                <view wx:if="{{item.note}}" class="result-note">{{item.note}}</view>
+              </view>
+              <view class="result-price price-row" wx:if="{{item.priceText}}">
+                <text wx:if="{{item.price.yen}}" class="price-yen">{{item.price.yen}}</text>
+                <text class="price-int">{{item.price.int}}</text>
+                <text wx:if="{{item.price.dec}}" class="price-dec">{{item.price.dec}}</text>
+                <text wx:if="{{item.price.suffix}}" class="price-suffix">{{item.price.suffix}}</text>
+              </view>
+            </view>
+            </view>
+          </block>
+          <view wx:else class="chunk-ph" style="height: {{chunk.height}};"></view>
         </view>
-        <view class="result-price" wx:if="{{item.priceText}}">{{item.priceText}}</view>
-      </view>
+      </block>
+
+      <block wx:else>
+        <view class="result-grid">
+        <view
+          class="result-card {{item.mark === 'fav' ? 'is-fav' : ''}} {{item.mark === 'ban' ? 'is-ban' : ''}}"
+          wx:for="{{results}}"
+          wx:key="key"
+          hover-class="press-hover"
+          hover-stay-time="70"
+          data-shop-id="{{item.shopId}}"
+          data-shop-name="{{item.shopName}}"
+          data-dish-id="{{item.dishId}}"
+          bindtap="openResult"
+        >
+          <view class="grow">
+            <view class="result-name">
+              <text wx:for="{{item.nameSegs}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'hit-kw' : ''}}">{{seg.text}}</text>
+              <text wx:if="{{item.mark === 'fav'}}" class="mark-tag fav">收藏</text>
+              <text wx:if="{{item.mark === 'ban'}}" class="mark-tag ban">踩雷</text>
+            </view>
+            <view class="result-meta">{{item.where}}<text wx:if="{{item.shopName}}"> · </text><text wx:for="{{item.shopSegs}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'hit-kw' : ''}}">{{seg.text}}</text></view>
+            <view wx:if="{{item.note}}" class="result-note">{{item.note}}</view>
+          </view>
+          <view class="result-price price-row" wx:if="{{item.priceText}}">
+            <text wx:if="{{item.price.yen}}" class="price-yen">{{item.price.yen}}</text>
+            <text class="price-int">{{item.price.int}}</text>
+            <text wx:if="{{item.price.dec}}" class="price-dec">{{item.price.dec}}</text>
+            <text wx:if="{{item.price.suffix}}" class="price-suffix">{{item.price.suffix}}</text>
+          </view>
+        </view>
+        </view>
+      </block>
+
+      <view wx:if="{{loadingMore}}" class="load-more">正在加载更多…</view>
+      <view wx:elif="{{hasMore}}" class="load-more">上拉加载更多</view>
+      <view wx:elif="{{results.length}}" class="load-more">已经到底了</view>
     </block>
     <view class="tail-space"></view>
   </scroll-view>
 
-  <!-- 还没输入关键字 -->
-  <view wx:else class="empty-card idle">
-    <view class="empty-emoji">🔍</view>
-    <view class="empty-title">输入菜名，帮你找到它在哪家窗口</view>
+  <view wx:else class="idle-wrap">
+    <view wx:if="{{recentSearches.length}}" class="recent-block">
+      <view class="recent-head">
+        <view class="recent-title">最近搜索</view>
+        <view class="recent-clear hit-target" hover-class="press-hover" hover-stay-time="70" bindtap="clearRecent">清空</view>
+      </view>
+      <view class="pill-wrap">
+        <view class="quick-chip" wx:for="{{recentSearches}}" wx:key="*this" data-kw="{{item}}" bindtap="tapRecent">{{item}}</view>
+      </view>
+    </view>
+    <view class="recent-block">
+      <view class="recent-title">校园热搜</view>
+      <view class="pill-wrap">
+        <view class="quick-chip" wx:for="{{campusPills}}" wx:key="*this" data-kw="{{item}}" bindtap="tapRecent">{{item}}</view>
+      </view>
+    </view>
+    <view class="empty-card idle">
+      <view class="empty-emoji">🔍</view>
+      <view class="empty-title">输入菜名，或点上面的价格/场景筛选</view>
+      <view class="empty-sub">也可以点校园热搜，快速看看大家都在找什么</view>
+    </view>
   </view>
 </view>

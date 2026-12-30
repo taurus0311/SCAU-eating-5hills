@@ -40,9 +40,21 @@ page {
 
 .h-sub {
   font-size: 22rpx;
-  color: #7C867E;
+  color: #66706A;
   margin-top: 2rpx;
 }
+
+.share-mini {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: #E8F3EC;
+  color: #176342;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+.share-mini::after { border: none; }
 
 /* 分组列表 */
 .list {
@@ -59,58 +71,130 @@ page {
   margin-bottom: 24rpx;
 }
 
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
 .group-name {
+  flex: 1;
+  min-width: 0;
   font-size: 30rpx;
   font-weight: 700;
   color: #202720;
-  margin-bottom: 16rpx;
 }
+
+.group-where {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #176342;
+}
+
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.swipe-actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+/* 两个按钮合计 168px，与 swipe.wxs 的滑动距离一致 */
+.swipe-act {
+  width: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.swipe-act.eat { background: #31845D; }
+.swipe-act.del { background: #A15A52; }
 
 .line {
   display: flex;
   align-items: center;
   padding: 18rpx 0;
+  background: #ffffff;
+  position: relative;
+  z-index: 1;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 只淡化内容：整行半透明会把底下的滑动按钮透出来 */
+.line.done > .check,
+.line.done > .grow,
+.line.done > .stepper {
+  opacity: 0.72;
 }
 
 .line-name {
   font-size: 28rpx;
   color: #202720;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .line-price {
   font-size: 24rpx;
   color: #176342;
   margin-top: 6rpx;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 已吃打勾 */
 .check {
   width: 44rpx;
   height: 44rpx;
+  padding: 18rpx;
   border-radius: 50%;
   border: 3rpx solid #B9C3BB;
-  margin-right: 20rpx;
+  margin-right: 8rpx;
   flex-shrink: 0;
+  box-sizing: content-box;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 26rpx;
   color: #ffffff;
-  box-sizing: border-box;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .check.on {
   background: #31845D;
   border-color: #31845D;
+  animation: tickPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .check,
+  .check.on {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .line.done .line-name {
-  color: #7C867E;
+  color: #66706A;
   text-decoration: line-through;
 }
 
 .line.done .line-price {
-  color: #7C867E;
+  color: #66706A;
 }
 
 /* 底部状态栏 */
@@ -124,6 +208,24 @@ page {
 .footer-text {
   font-size: 28rpx;
   color: #202720;
+}
+
+.footer-total {
+  font-weight: 700;
+  color: #176342;
+  font-variant-numeric: tabular-nums;
+}
+
+.footer-sub {
+  font-size: 22rpx;
+  color: #66706A;
+}
+
+/* style v2 的 button 默认 184px 宽，这里要按文字收窄 */
+.footer-btn {
+  flex-shrink: 0;
+  width: auto !important;
+  margin: 0 0 0 20rpx !important;
 }
 
 .empty-wrap {
@@ -140,4 +242,89 @@ page {
 
 .tail-space {
   height: 32rpx;
+}
+
+.cart-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cart-side {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .list-page { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .header { padding: 10px 18px; }
+  .logo-box { width: 36px; height: 36px; font-size: 18px; border-radius: 10px; margin-right: 12px; }
+  .h-title { font-size: 17px; line-height: 1.4; }
+  .h-sub { font-size: 12px; margin-top: 1px; }
+  .share-mini { font-size: 13px; padding: 6px 14px; }
+  .list { padding: 14px 18px 0; }
+  .shop-group { padding: 14px 16px; border-radius: 16px; margin-bottom: 12px; }
+  .group-head { margin-bottom: 8px; }
+  .group-name { font-size: 15px; }
+  .group-where { font-size: 13px; margin-left: 10px; }
+  .swipe-act { font-size: 13px; }
+  .line { padding: 9px 0; }
+  .check { width: 26px; height: 26px; padding: 0; margin-right: 10px; font-size: 14px; border-width: 2px; }
+  .line-name { font-size: 15px; }
+  .line-price { font-size: 13px; margin-top: 2px; }
+  .footer-bar { padding: 10px 18px; }
+  .footer-text { font-size: 14px; }
+  .footer-sub { font-size: 12px; }
+  .footer-btn { margin: 0 0 0 12px !important; }
+  .empty-wrap { padding: 0 24px 60px; }
+  .empty-wrap .empty-card { max-width: 520px; box-sizing: border-box; }
+  .tail-space { height: 16px; }
+}
+
+@media (min-width: 720px) {
+  .list-page.cart-split {
+    max-width: 1120px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .cart-split .cart-body {
+    flex-direction: row;
+    align-items: stretch;
+    padding: 0 18px;
+    gap: 16px;
+  }
+  .cart-split .list {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 0 0;
+  }
+  .cart-split .cart-side {
+    display: flex;
+    flex-direction: column;
+    width: 280px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 12px;
+    align-self: flex-start;
+    background: #ffffff;
+    border: 1px solid var(--border-subtle, #E6E8EB);
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 14px;
+    box-sizing: border-box;
+  }
+  .side-title { font-size: 16px; font-weight: 700; color: #202720; }
+  .side-meta { margin-top: 6px; font-size: 13px; color: #5A635D; }
+  .side-total { margin-top: 6px; font-size: 20px; font-weight: 700; color: #176342; font-variant-numeric: tabular-nums; }
+  /* style v2 的 button 默认 184px 宽，用 !important 撑满侧栏 */
+  .cart-side .btn { width: 100% !important; margin-top: 14px; }
+  .cart-side .side-browse { margin-top: 10px; }
+  .cart-split .footer-bar { display: none; }
+}
+
+@media (max-width: 360px) {
+  .header { padding: 18rpx 20rpx; }
+  .list { padding: 16rpx 20rpx 0; }
+  .line-name { font-size: 26rpx; }
+  .stepper-btn.stepper-btn { width: 68rpx; height: 68rpx; min-height: 68rpx; }
 }

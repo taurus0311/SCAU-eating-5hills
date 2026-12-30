@@ -1,5 +1,4 @@
 const store = require('../../utils/store');
-const sync = require('../../utils/sync');
 const imagesUtil = require('../../utils/images');
 const shopImage = require('../../utils/shop-image');
 
@@ -12,14 +11,16 @@ Page({
 
   onLoad(query) {
     const hallId = Number(query.hallId) || 1;
-    const hallName = decodeURIComponent(query.name || '店铺');
+    let hallName = query.name || '食堂';
+    try { hallName = decodeURIComponent(hallName); } catch (e) { /* 非法百分号序列时沿用原字符串 */ }
     this.setData({ hallId, hallName });
     wx.setNavigationBarTitle({ title: hallName });
   },
 
   onShow() {
     this.refresh();
-    this._unsub = getApp().subscribe(() => this.refresh());
+    this.unsubscribe();
+    this._unsub = getApp().subscribe(() => this.refresh(true));
   },
 
   onHide() { this.unsubscribe(); },
@@ -34,17 +35,19 @@ Page({
     }
   },
 
-  refresh() {
-    const d = store.load();
-    const list = d.shops
-      .filter((s) => s.hallId === this.data.hallId)
-      .sort((a, b) => b.id - a.id);
+  refresh(force) {
+    const rev = store.revision();
+    if (!force && this._ready && this._storeRev === rev && this._shownHall === this.data.hallId) return;
+    this._storeRev = rev;
+    this._shownHall = this.data.hallId;
+    this._ready = true;
+    const list = store.shopsOfHall(this.data.hallId).slice().sort((a, b) => b.id - a.id);
     const shops = list.map((s) => ({
       id: s.id,
       name: s.name,
       description: s.description || '',
       imageId: s.imageId,
-      dishCount: d.dishes.filter((x) => x.shopId === s.id).length,
+      dishCount: store.dishCountOfShop(s.id),
       image: store.localImage('shops', s.id) || shopImage.get(s.name, s.description)
     }));
     this.setData({ shops });
@@ -60,9 +63,13 @@ Page({
   /* 添加店铺功能已移除 */
 
   openShop(e) {
-    const { id, name } = e.currentTarget.dataset;
+    const detail = (e.detail && e.detail.id) ? e.detail : ((e.currentTarget && e.currentTarget.dataset) || {});
     wx.navigateTo({
-      url: '/pages/shop/shop?shopId=' + id + '&name=' + encodeURIComponent(name)
+      url: '/pages/shop/shop?shopId=' + detail.id + '&name=' + encodeURIComponent(detail.name || '店铺')
     });
+  },
+
+  goHalls() {
+    wx.switchTab({ url: '/pages/halls/halls' });
   }
 });
